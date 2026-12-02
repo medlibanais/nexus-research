@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 # Read-only token; no secrets are used by any job (mock provider + fixture corpus only).
 permissions:
