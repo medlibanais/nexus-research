@@ -1,0 +1,100 @@
+# Render Blueprint for Nexus Research: web, API, worker, PostgreSQL 16 and Key Value (Redis).
+# Deploy: Render Dashboard → New → Blueprint → select this repository. See docs/deployment.md.
+#
+# - The API is a private service: only the web app reaches it, over Render's private network.
+# - The browser talks to the web app only; /api/* is proxied (same-origin cookies, no CORS).
+# - NEXUS_ENCRYPTION_KEYS is generated once by Render in the env group, so the API and the worker
+#   share it. Never change or delete it: saved provider keys become unreadable. To rotate, prepend
+#   "v2:<new base64 key>," to the existing value (the generated key counts as v1).
+# - Plans are paid starter tiers: long-running workers, the pre-deploy migration and a private
+#   service are not available on free instances. Check current pricing before applying.
+
+envVarGroups:
+  - name: nexus-backend
+    envVars:
+      - key: NEXUS_ENVIRONMENT
+        value: production
+      - key: NEXUS_ENCRYPTION_KEYS
+        generateValue: true
+      - key: NEXUS_COOKIE_SECURE
+        value: "true"
+      - key: NEXUS_EMBEDDED_WORKER
+        value: "false"
+      - key: NEXUS_LOG_JSON
+        value: "true"
+      # A public instance accepts sign-ups. Set to "false" to close registration.
+      - key: NEXUS_REGISTRATION_ENABLED
+        value: "true"
+
+services:
+  - type: pserv
+    name: nexus-api
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    # Runs after the build and before the new version starts (Alembic migrations).
+    preDeployCommand: alembic upgrade head
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: NEXUS_DATABASE_URL
+        fromDatabase:
+          name: nexus-db
+          property: connectionString
+      - key: NEXUS_REDIS_URL
+        fromService:
+          type: keyvalue
+          name: nexus-redis
+          property: connectionString
+      - fromGroup: nexus-backend
+
+  - type: worker
+    name: nexus-worker
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    dockerCommand: python -m app.workers
+    envVars:
+      - key: NEXUS_DATABASE_URL
+        fromDatabase:
+          name: nexus-db
+          property: connectionString
+      - key: NEXUS_REDIS_URL
+        fromService:
+          type: keyvalue
+          name: nexus-redis
+          property: connectionString
+      - fromGroup: nexus-backend
+
+  - type: web
+    name: nexus-web
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: ./apps/web
+    healthCheckPath: /login
+    envVars:
+      # Passed to the Docker build as a build arg: Next.js compiles the /api rewrite at build time.
+      - key: NEXUS_API_HOSTPORT
+        fromService:
+          type: pserv
+          name: nexus-api
+          property: hostport
+
+  - type: keyvalue
+    name: nexus-redis
+    plan: starter
+    # Private network only: no public internet access.
+    ipAllowList: []
+    # Holds encrypted session keys and rate-limit counters; never evict them silently.
+    maxmemoryPolicy: noeviction
+
+databases:
+  - name: nexus-db
+    plan: basic-256mb
+    postgresMajorVersion: "16"
+    databaseName: nexus
+    user: nexus
+    ipAllowList: []

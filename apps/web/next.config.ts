@@ -4,7 +4,12 @@ import type { NextConfig } from "next";
 
 // The browser only ever talks to this origin; /api/* is proxied to FastAPI so the session cookie
 // stays first-party (SameSite=Lax, HttpOnly) and no CORS is needed in the default deployment.
-const apiOrigin = process.env.NEXUS_API_ORIGIN ?? "http://127.0.0.1:8000";
+// NEXUS_API_HOSTPORT ("host:port", as hosting platforms such as Render expose a private service)
+// takes precedence over NEXUS_API_ORIGIN when set.
+const apiHostPort = process.env.NEXUS_API_HOSTPORT?.trim();
+const apiOrigin = apiHostPort
+  ? `http://${apiHostPort}`
+  : process.env.NEXUS_API_ORIGIN || "http://127.0.0.1:8000";
 
 // The Content-Security-Policy for pages is set per request with a nonce in src/proxy.ts.
 const securityHeaders = [

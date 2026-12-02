@@ -11,7 +11,9 @@ RUN npm ci --no-audit --no-fund
 FROM node:22-alpine AS build
 WORKDIR /app
 ARG NEXUS_API_ORIGIN=http://api:8000
-ENV NEXUS_API_ORIGIN=$NEXUS_API_ORIGIN NEXT_TELEMETRY_DISABLED=1
+# Alternative to NEXUS_API_ORIGIN: the API's private "host:port" (wins when set; used on Render).
+ARG NEXUS_API_HOSTPORT=
+ENV NEXUS_API_ORIGIN=$NEXUS_API_ORIGIN NEXUS_API_HOSTPORT=$NEXUS_API_HOSTPORT NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

@@ -18,10 +18,10 @@ followed:
 | 4 | Root `SECURITY.md`: private reporting, scope, link to the threat model | Done |
 | 5a | Nonce-based CSP: `src/proxy.ts` issues a fresh nonce per request, so `script-src` no longer allows `'unsafe-inline'`. Every page is now rendered per request. | Done |
 | 5b | Rate limits shared through Redis with a Lua script, falling back to an in-process count if Redis fails | Done |
-| 5c | CI actions moved to their latest majors (all Node 24). The backend job also runs against Redis. | Done, CI run pending (not pushed yet) |
-| 2 | Live provider verification | Blocked: needs keys, and this container cannot reach providers (no DNS, provider hosts refused by its network policy) |
+| 5c | CI actions moved to their latest majors (all Node 24). The backend job also runs against Redis. | Done: CI run 46939112983 on `8c35f46`, all 5 jobs passed, backend 154 passed on PostgreSQL + Redis, no Node 20 warning |
+| 2 | Live provider verification | Blocked: the owner declined to provide keys in this session. A personal cloud environment `nexus-research` now allows the provider hosts. OpenAI keys can be added as a network secret. Gemini (`x-goog-api-key`) and Anthropic keys cannot be injected by the session proxy and would need environment variables. |
 | 3 | Live-model benchmark | Blocked, as item 2 |
-| 6 | Public deployment | Needs the owner: hosting platform, account and costs |
+| 6 | Public deployment | Render chosen. `render.yaml` Blueprint added. It is schema-validated and the configuration was run locally (deployment.md §3). Not deployed: the owner declined to provide a Render API key. |
 
 **Checks actually run in this session (Linux, Python 3.13, Node 22)**
 - Backend: **154 passed**, 6 live deselected. Run on SQLite with a local Redis 7

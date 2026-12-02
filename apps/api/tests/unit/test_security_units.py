@@ -244,6 +244,29 @@ def test_encryption_key_validation() -> None:
         Settings(encryption_keys="v1:" + base64.b64encode(b"short").decode()).parsed_encryption_keys()  # type: ignore[arg-type]
 
 
+def test_platform_generated_bare_key_is_version_v1() -> None:
+    bare = base64.b64encode(b"b" * 32).decode()  # e.g. Render's generateValue output
+    assert Settings(encryption_keys=bare).parsed_encryption_keys() == {"v1": b"b" * 32}  # type: ignore[arg-type]
+    rotated = Settings(encryption_keys=f"v2:{KEY},{bare}").parsed_encryption_keys()  # type: ignore[arg-type]
+    assert list(rotated) == ["v2", "v1"]
+    with pytest.raises(ValueError, match="twice"):
+        Settings(encryption_keys=f"v1:{KEY},{bare}").parsed_encryption_keys()  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        Settings(encryption_keys=base64.b64encode(b"short").decode()).parsed_encryption_keys()  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgres://u:p@db:5432/nexus",
+        "postgresql://u:p@db:5432/nexus",
+        "postgresql+asyncpg://u:p@db:5432/nexus",
+    ],
+)
+def test_platform_postgres_urls_use_asyncpg(url: str) -> None:
+    assert Settings(database_url=url).database_url == "postgresql+asyncpg://u:p@db:5432/nexus"
+
+
 # ---------------------------------------------------------------- injection neutralisation
 def test_injected_instructions_removed_but_content_kept() -> None:
     text = (

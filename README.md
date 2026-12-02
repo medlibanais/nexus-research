@@ -254,7 +254,10 @@ Prompt injection can be limited but not eliminated, and the threat model states 
 
 Container images and a Compose stack are included, along with a provider-neutral cloud deployment
 guide: [docs/deployment.md](docs/deployment.md). It covers infrastructure, environment variables,
-sequence, migrations, HTTPS, monitoring, backups, rollback, limitations and costs. **The application
+sequence, migrations, HTTPS, monitoring, backups, rollback, limitations and costs.
+
+For Render, `render.yaml` deploys the whole stack as a Blueprint (**New → Blueprint** in the Render
+Dashboard): see [docs/deployment.md](docs/deployment.md#3-render-blueprint). **The application
 has not been deployed publicly.**
 
 ## Known limitations

@@ -106,6 +106,7 @@ Required infrastructure:
 | `FORWARDED_ALLOW_IPS` | api | CIDRs of trusted proxies (default: private ranges). See "Client IPs". |
 | `NEXUS_WORKER_MAX_CONCURRENT_RUNS`, `NEXUS_GLOBAL_MAX_CONCURRENT_LLM_CALLS` | worker | Concurrency bounds per worker. |
 | `NEXUS_API_ORIGIN` | web (**build arg**) | URL the web server proxies `/api/*` to, e.g. the API's internal address. Next.js compiles rewrites at build time: rebuild the web image to change it. |
+| `NEXUS_API_HOSTPORT` | web (**build arg**) | Alternative to `NEXUS_API_ORIGIN`: the API's private `host:port`, proxied over `http://`. Wins when set. Used by the Render Blueprint. |
 
 ### Deployment sequence
 
@@ -195,4 +196,49 @@ search requests, sources, time).
 
 Choosing a platform, creating the account and paid resources, configuring DNS and TLS, setting secrets
 and running the deployment sequence above. These require the owner's credentials and approval and
-have not been done.
+have not been done. For Render, the repository's Blueprint does most of this: see section 3.
+
+## 3. Render (Blueprint)
+
+`render.yaml` at the repository root defines the whole stack:
+
+| Resource | Render type | Notes |
+|----------|-------------|-------|
+| `nexus-web` | web service (Docker) | Public. Health check `/login`. Built with `NEXUS_API_HOSTPORT` set to the API's private address. |
+| `nexus-api` | private service (Docker) | Not reachable from the internet. Runs `alembic upgrade head` as its pre-deploy command. |
+| `nexus-worker` | background worker (Docker) | Same image as the API, command `python -m app.workers`. |
+| `nexus-db` | PostgreSQL 16 | Private network only. |
+| `nexus-redis` | Key Value | Private network only, `noeviction`. |
+
+The shared env group `nexus-backend` holds the production settings. It also holds
+`NEXUS_ENCRYPTION_KEYS`, which Render generates once (a base64 256-bit key, read as version `v1`).
+The API reads Render's `postgresql://` connection string through asyncpg.
+
+**Deploy**
+1. In the Render Dashboard choose **New → Blueprint** and select this repository and branch.
+2. Review the resources and plans (paid starter tiers), then apply. Render builds both images, runs
+   the migration and starts the services.
+3. Open the `nexus-web` URL, register, and run a demo research job to check the stack. Add real
+   provider keys under **Settings → Providers**.
+4. Optional: add a custom domain to `nexus-web`. Render issues the TLS certificate.
+
+**Before going public**
+- Sign-ups are open (`NEXUS_REGISTRATION_ENABLED=true`). Set it to `false` in the env group for a
+  private instance.
+- Never edit or delete `NEXUS_ENCRYPTION_KEYS`: saved provider keys could no longer be decrypted.
+  To rotate, prepend `v2:<new key>,` to the value.
+- After the first deploy, check that the login rate limit sees real client IPs (see "Client IPs"
+  above). The Render edge must append the client address to `X-Forwarded-For` before it reaches the
+  private network.
+
+**What was verified (2026-12-02)**
+- `render.yaml` validates against Render's published Blueprint JSON schema
+  (`render.com/schema/render.yaml.json`), and the schema rejects deliberate mistakes.
+- The Render-style configuration was run locally:
+  - PostgreSQL 16 and Redis 7, with a `postgresql://` URL, a bare generated key and production
+    guards on;
+  - the pre-deploy migration, then the API on its own port and a separate worker;
+  - the web standalone server built with `NEXUS_API_HOSTPORT` and serving on `PORT=10000`.
+  In a browser, sign-up worked, a demo run was claimed by the separate worker and completed, the
+  session cookie was `Secure`, and there were no CSP violations.
+- **Not verified:** an actual deployment on Render. No Render account or API key was available.
