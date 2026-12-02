@@ -18,14 +18,15 @@ followed:
 | 4 | Root `SECURITY.md`: private reporting, scope, link to the threat model | Done |
 | 5a | Nonce-based CSP: `src/proxy.ts` issues a fresh nonce per request, so `script-src` no longer allows `'unsafe-inline'`. Every page is now rendered per request. | Done |
 | 5b | Rate limits shared through Redis with a Lua script, falling back to an in-process count if Redis fails | Done |
-| 5c | CI actions moved to their latest majors (all Node 24). The backend job also runs against Redis. | Done: CI run 46939112983 on `8c35f46`, all 5 jobs passed, backend 154 passed on PostgreSQL + Redis, no Node 20 warning |
+| 5c | CI actions moved to their latest majors (all Node 24). The backend job also runs against Redis. | Done: CI run 46939112983 on `8c35f46`, all 5 jobs passed, backend 154 passed on PostgreSQL + Redis, no Node 20 warning. CI run 46940737823 on `51ed91e` (Render changes): all 5 jobs passed, backend **158 passed** |
 | 2 | Live provider verification | Blocked: the owner declined to provide keys in this session. A personal cloud environment `nexus-research` now allows the provider hosts. OpenAI keys can be added as a network secret. Gemini (`x-goog-api-key`) and Anthropic keys cannot be injected by the session proxy and would need environment variables. |
 | 3 | Live-model benchmark | Blocked, as item 2 |
 | 6 | Public deployment | Render chosen. `render.yaml` Blueprint added. It is schema-validated and the configuration was run locally (deployment.md §3). Not deployed: the owner declined to provide a Render API key. |
 
 **Checks actually run in this session (Linux, Python 3.13, Node 22)**
-- Backend: **154 passed**, 6 live deselected. Run on SQLite with a local Redis 7
-  (`NEXUS_TEST_REDIS_URL`); without it the 3 Redis tests are skipped.
+- Backend at `51ed91e`: **158 passed** in CI (PostgreSQL 16 + Redis 7); locally 155 passed and 3 skipped
+  without Redis. Earlier, at `8c35f46`: 154 passed locally on SQLite with a local
+  Redis 7 (`NEXUS_TEST_REDIS_URL`), and 151 passed, 3 skipped without it.
 - Before the fix: 144 passed, 1 failed (`test_credentials_are_masked_encrypted_and_deletable`,
   real DNS lookup).
 - ruff check and format clean; `mypy --strict` reports no issues in 81 files; no OpenAPI drift.

@@ -179,7 +179,7 @@ The tables above are the original delivery snapshot. Since then:
 - DNS failures are no longer reported as policy blocks;
 - a root `SECURITY.md` was added.
 
-Current test counts: backend 154 passed (with Redis), vitest 17 passed, Playwright 6 passed. The
+Current test counts: backend 158 passed (PostgreSQL + Redis, CI), vitest 17 passed, Playwright 6 passed. The
 details are in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#follow-up-work-2026-12-02-linux-cloud-session).
 
 ## 15. Remaining manual actions (owner)

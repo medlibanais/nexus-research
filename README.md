@@ -216,7 +216,7 @@ exist.
 
 | Suite | Command | Last result (2026-12-02) |
 |-------|---------|--------------------------|
-| Backend (SQLite) | `cd apps/api && .venv/bin/python -m pytest` (add `NEXUS_TEST_REDIS_URL=redis://…` for the Redis tests) | 154 passed on Linux with Redis 7 |
+| Backend (SQLite) | `cd apps/api && .venv/bin/python -m pytest` (add `NEXUS_TEST_REDIS_URL=redis://…` for the Redis tests) | 158 passed in CI on PostgreSQL 16 + Redis 7 (155 passed, 3 skipped without Redis) |
 | Backend (PostgreSQL) | `NEXUS_TEST_DATABASE_URL=postgresql+asyncpg://… pytest` | 145 passed in a clean Linux container (before the rate-limit change; not re-run) |
 | Lint / types | `ruff check app tests`, `ruff format --check app tests`, `mypy app` | clean |
 | Frontend | `npm run lint && npm run typecheck && npm test && npm run build` | 17 unit tests passed; lint, typecheck and build clean |
