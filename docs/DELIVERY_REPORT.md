@@ -99,7 +99,7 @@ These come from [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 | Docker Compose end-to-end demo run, worker graceful stop | passed |
 | `pip-audit` / `npm audit` | no known vulnerabilities / 0 |
 | Live provider tests | not run (no credentials); 6 skipped |
-| CI on GitHub | not run (nothing pushed) |
+| CI on GitHub (run 46934196699) | all 5 jobs passed |
 
 ## 11. Actual evaluation results
 The demo benchmark (mock model and fixture corpus, 8 cases, code `cbde3b6`) compares the
@@ -146,13 +146,13 @@ deployed publicly.**
   - on the Compose stack.
 - Migrations on PostgreSQL.
 - Container builds.
+- The GitHub Actions workflow (run 46934196699 on 2026-12-02 (commit fd1f591): all five jobs passed).
 - The security controls listed above.
 
 **Implemented but not externally verified**
 - The OpenAI, Anthropic, Gemini and OpenAI-compatible adapters, and Tavily and Brave search. They
   were tested against mocked HTTP only.
 - The live-model benchmark mode. Its plumbing was tested with the mock provider.
-- The GitHub Actions workflow. Its steps were reproduced locally; it has not run on GitHub.
 - The cloud deployment guide. It has not been carried out.
 
 **Partially implemented**
@@ -164,7 +164,6 @@ deployed publicly.**
 **Blocked by missing credentials or permissions**
 - Live provider tests.
 - Live-model benchmark results.
-- Pushing to GitHub and running CI there.
 - Public deployment.
 
 **Intentionally excluded**
@@ -173,11 +172,9 @@ deployed publicly.**
 - Any automatic push or deploy.
 
 ## 15. Remaining manual actions (owner)
-1. Review the commits and push to GitHub. This is the first CI run; check that the jobs are green.
-2. Choose and add a license.
-3. Optionally run `pytest -m live tests/live` and the live-model benchmark with your own keys.
-4. Optionally deploy, following `docs/deployment.md`.
-5. Clean up the local resources: the Compose stack and volume, and the `nexus-pg-dev` container.
+1. Optionally run `pytest -m live tests/live` and the live-model benchmark with your own keys.
+2. Optionally deploy, following `docs/deployment.md`.
+3. Clean up the local resources: the Compose stack and volume, and the `nexus-pg-dev` container.
 
 ## 16. Recommended future improvements
 - Live-model benchmarks across providers, with variance reporting.

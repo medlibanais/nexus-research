@@ -5,14 +5,12 @@ _Last updated: 2026-12-02_
 ## Current phase
 Phases 0–10 are complete as far as possible without external resources. The final delivery report is
 in [DELIVERY_REPORT.md](DELIVERY_REPORT.md). The following steps need the owner:
-- pushing to GitHub, which also runs CI for the first time;
-- choosing a license;
 - live provider verification with real keys;
 - a public deployment.
 
 ## Phase 0 findings (verified 2026-12-02)
 - **Starting point.** The workspace was empty. A git repository was initialised on `main`; the remote
-  `origin` (github.com/medlibanais/nexus-research) has no refs, and nothing has been pushed.
+  `origin` (github.com/medlibanais/nexus-research) had no refs. `main` was pushed on 2026-12-02 after the owner approved.
 - **Spec.** `MASTER_SPEC.md` was copied unchanged into the repository root.
 - **Runtimes.** Python 3.13.0, Node 22.20.0, npm 10.9.3, git 2.54 and Docker 29.8.2.
 - **LangGraph 1.2.25.**
@@ -32,7 +30,7 @@ in [DELIVERY_REPORT.md](DELIVERY_REPORT.md). The following steps need the owner:
 | 6 | Frontend + Playwright E2E | Done |
 | 7 | Frozen dataset, single-agent baseline, deterministic evaluator, runner, committed demo results, results page, opt-in live-model mode | Done (live mode not executed: needs keys) |
 | 8 | Security review, threat model (`docs/security.md`), dependency audit | Done |
-| 9 | Dockerfiles, compose, GitHub Actions, README, diagrams, ADRs, deployment guide, interview guide, screenshots | Done (CI not yet run on GitHub; no public deployment) |
+| 9 | Dockerfiles, compose, GitHub Actions, README, diagrams, ADRs, deployment guide, interview guide, screenshots | Done (no public deployment) |
 | 10 | Acceptance review and delivery report | Done |
 
 ## Important decisions
@@ -87,7 +85,8 @@ The ADRs are in [`docs/decisions/`](decisions/) (0001–0010). Key points:
 **Other checks**
 - Dependency audit: `pip-audit -r requirements.lock` reported no known vulnerabilities; `npm audit`
   reported 0.
-- CI workflow YAML parses. It has not run on GitHub.
+- GitHub Actions: run 46934196699 on 2026-12-02 (commit fd1f591): all five jobs passed. GitHub warns that the pinned action versions use the deprecated Node.js 20
+  runtime; they currently run on Node.js 24.
 
 ## Benchmark (demo mode, `evaluations/results/latest.json`, code cbde3b6)
 
@@ -138,7 +137,6 @@ multi-agent vs baseline:
 - Rate limiters are in-process (counted per API replica).
 - The production web CSP allows inline scripts.
 - ESLint 9 is pinned until `eslint-config-next` supports ESLint 10.
-- No license has been chosen.
 
 ## Local resources left running (owner's decision to remove)
 - The Docker Compose stack `nexus-research` is running. Its `pgdata` volume holds test accounts.

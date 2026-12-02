@@ -231,8 +231,7 @@ The CI workflow (`.github/workflows/ci.yml`) runs:
 - image builds;
 - a dependency audit.
 
-Its backend steps were reproduced locally in a clean Linux container. The workflow itself has not
-run on GitHub yet, because nothing has been pushed.
+The first GitHub Actions run 46934196699 on 2026-12-02 (commit fd1f591): all five jobs passed.
 
 ## Security
 
@@ -284,5 +283,4 @@ docs            architecture, decisions, security, deployment, interview guide, 
 
 ## License
 
-No license has been chosen yet. Until a `LICENSE` file is added, all rights are reserved by the
-author.
+Released under the [MIT License](LICENSE).
