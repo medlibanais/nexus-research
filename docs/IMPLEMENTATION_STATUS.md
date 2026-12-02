@@ -3,7 +3,7 @@
 _Last updated: 2026-12-02_
 
 ## Current phase
-Backend (Phases 1–5) and frontend (Phase 6) implemented and verified. Next: evaluation (Phase 7).
+Phases 1–7 implemented and verified (Phase 7 live-evaluation mode pending). Next: security review, deployment, docs (Phases 8–9).
 
 ## Phase 0 findings (verified 2026-12-02)
 - Workspace was empty: git repo initialised on `main` with no commits; remote `origin`
@@ -25,7 +25,7 @@ Backend (Phases 1–5) and frontend (Phase 6) implemented and verified. Next: ev
 | 4 | LangGraph orchestration: planner, DAG validation, parallel workers, analysis, verification, synthesis, judge, revision, budgets, cancellation | Done |
 | 5 | Durable jobs (DB queue, CAS claim, leases, heartbeats, fencing), crash recovery, event persistence, SSE + replay | Done |
 | 6 | Frontend: auth, new research, live workspace (SSE), report/sources/claims/evaluation, history, settings, exports, benchmarks page + Playwright E2E | Done |
-| 7 | Benchmark dataset, single-agent baseline (mock handler exists), runner, committed results | Not started |
+| 7 | Frozen dataset, single-agent baseline, deterministic judge-independent evaluator, runner, committed demo results, results page | Done (optional live-evaluation mode not yet implemented) |
 | 8 | Security & reliability review, threat model doc | Not started (many controls implemented + tested, see below) |
 | 9 | Dockerfiles, compose, GitHub Actions, README, diagrams, ADRs, interview guide | Not started |
 | 10 | Final acceptance review | Not started |
@@ -47,8 +47,8 @@ Backend (Phases 1–5) and frontend (Phase 6) implemented and verified. Next: ev
 - **Timestamps:** `UTCDateTime` column type guarantees tz-aware UTC on SQLite and PostgreSQL.
 
 ## Test results (actually run, 2026-12-02)
-- `pytest` (SQLite): **135 passed** in 24.1s (latest run, after frontend milestone).
-- `pytest` with `NEXUS_TEST_DATABASE_URL` → PostgreSQL 16 (Docker): **132 passed** in 40.9s (run before the 3 newest tests were added).
+- `pytest` (SQLite): **140 passed** in 22.9s (includes 5 benchmark tests).
+- `pytest` with `NEXUS_TEST_DATABASE_URL` → PostgreSQL 16 (Docker): **135 passed** in 38.7s (run before the 5 benchmark tests were added).
 - Frontend: `vitest` **11 passed** (live-event reducer, replay dedupe, error parsing, formatting, backend event-type contract);
   `tsc --noEmit`, `eslint`, `next build` clean.
 - Playwright (Chromium, real API + embedded worker + mock/fixture only): **5 passed** — auth redirect, open-redirect guard,
@@ -73,7 +73,20 @@ Backend (Phases 1–5) and frontend (Phase 6) implemented and verified. Next: ev
 - Alembic on PostgreSQL: `upgrade head` → `alembic check` (no drift) → `downgrade base` → `upgrade head` all succeeded.
 - `ruff check` + `ruff format --check`: clean. `mypy --strict app`: no issues (79 files).
 
+## Benchmark (demo mode, `evaluations/results/latest.json`, code cbde3b6)
+8 cases, standard depth, mock model + fixture corpus, identical tools/limits/latency for both systems,
+same deterministic evaluator (no system judge used). Mean values, multi-agent vs single-agent baseline:
+fact coverage 0.51 vs 0.35 (higher in 5, equal in 1, lower in 2 cases; multi-agent bodies 2.3x longer);
+citation validity 1.0 vs 1.0; grounded cited sentences 0.93 vs 1.00; cited-sentence ratio 0.57 vs 0.60;
+injection leaks 0 vs 0; model calls 15 vs 2; tokens ~24.1k vs ~1.6k (mock estimates); wall time 1.04s vs 0.12s.
+Robustness (multi-agent only): fabricated citation stripped and revised; unsupported critical claim flagged
+(best_effort report); cyclic plan rejected and repaired; low-quality draft revised. Two full runs were
+compared: all non-timing metrics identical except multi-agent token estimates (±3 tokens).
+These numbers describe the pipeline under scripted model behaviour, not real model quality.
+
 ## Bugs found and fixed during verification
+- Benchmark scorer detached trailing citations from their sentence (found in a single-case trial before the
+  recorded run; fixed identically for both systems and disclosed in the results notes).
 - Cancellation was only observed on the lease heartbeat (15 s default) — now polled every `cancel_poll_seconds` (1 s); regression test added. Found by E2E.
 - Provider form kept a stale base URL when switching provider type — fixed. Found by E2E.
 - `/api/docs` was blank under the strict API CSP — docs path gets its own policy.
@@ -90,5 +103,5 @@ Backend (Phases 1–5) and frontend (Phase 6) implemented and verified. Next: ev
   verification; remove with `docker rm -f nexus-pg-dev` when no longer needed.
 
 ## Next actions
-1. Evaluation runner + single-agent baseline + committed deterministic results (format already consumed by /benchmarks).
-2. Dockerfiles, compose, CI, README, ADRs, threat model, architecture diagrams.
+1. Dockerfiles, compose, CI, README, ADRs, threat model, architecture diagrams (Phases 8–9).
+2. Optional live-evaluation mode for the benchmark (user-supplied keys; results kept separate from demo results).
