@@ -3,105 +3,143 @@
 _Last updated: 2026-12-02_
 
 ## Current phase
-Phases 1–7 implemented and verified (Phase 7 live-evaluation mode pending). Next: security review, deployment, docs (Phases 8–9).
+Phases 0–10 are complete as far as possible without external resources. The final delivery report is
+in [DELIVERY_REPORT.md](DELIVERY_REPORT.md). The following steps need the owner:
+- pushing to GitHub, which also runs CI for the first time;
+- choosing a license;
+- live provider verification with real keys;
+- a public deployment.
 
 ## Phase 0 findings (verified 2026-12-02)
-- Workspace was empty: git repo initialised on `main` with no commits; remote `origin`
-  (github.com/medlibanais/nexus-research) has no refs. No prior implementation existed.
-- `MASTER_SPEC.md` was located at the user's home directory and copied (unchanged) into the repo root.
-- Runtimes: Python 3.13.0, Node 22.20.0, npm 10.9.3, git 2.54. Not installed: uv, pnpm, psql, redis-server.
-- Docker CLI 29.8.2 present; daemon running (used for a local PostgreSQL 16 container).
-- LangGraph 1.2.25 installed; verified `Send` fan-out runs nodes concurrently, `Annotated` reducers,
-  and `Runtime` context injection. Only the in-memory checkpointer ships, so checkpointing is
-  application-level (persisted run/task/evidence state) — ADR-0005 to be written.
+- **Starting point.** The workspace was empty. A git repository was initialised on `main`; the remote
+  `origin` (github.com/medlibanais/nexus-research) has no refs, and nothing has been pushed.
+- **Spec.** `MASTER_SPEC.md` was copied unchanged into the repository root.
+- **Runtimes.** Python 3.13.0, Node 22.20.0, npm 10.9.3, git 2.54 and Docker 29.8.2.
+- **LangGraph 1.2.25.**
+  - `Send` fan-out, `Annotated` reducers and `Runtime` context injection were verified.
+  - Only the in-memory checkpointer ships with it, so checkpointing is application-level
+    (ADR-0005).
 
 ## Roadmap
 | Phase | Scope | Status |
 |------|-------|--------|
 | 0 | Environment inspection, roadmap, progress doc | Done |
-| 1 | Config, DB models, Alembic migrations, auth (sessions, CSRF), API app | Backend done; Docker + CI pending (Phase 9) |
-| 2 | Provider abstraction, OpenAI/Anthropic/Gemini/OpenAI-compatible adapters, capabilities, BYOK credentials, connection test, mock provider, settings UI | Done |
+| 1 | Config, DB models, Alembic migrations, auth (sessions, CSRF), API app | Done |
+| 2 | Provider abstraction, OpenAI/Anthropic/Gemini/OpenAI-compatible adapters, BYOK credentials, connection test, mock provider, settings UI | Done (adapters verified against mocked HTTP only) |
 | 3 | Fixture/Tavily/Brave search, SSRF-safe fetch, extraction, calculator, dedupe, evidence store, citation validation | Done |
 | 4 | LangGraph orchestration: planner, DAG validation, parallel workers, analysis, verification, synthesis, judge, revision, budgets, cancellation | Done |
-| 5 | Durable jobs (DB queue, CAS claim, leases, heartbeats, fencing), crash recovery, event persistence, SSE + replay | Done |
-| 6 | Frontend: auth, new research, live workspace (SSE), report/sources/claims/evaluation, history, settings, exports, benchmarks page + Playwright E2E | Done |
-| 7 | Frozen dataset, single-agent baseline, deterministic judge-independent evaluator, runner, committed demo results, results page | Done (optional live-evaluation mode not yet implemented) |
-| 8 | Security & reliability review, threat model doc | Not started (many controls implemented + tested, see below) |
-| 9 | Dockerfiles, compose, GitHub Actions, README, diagrams, ADRs, interview guide | Not started |
-| 10 | Final acceptance review | Not started |
+| 5 | Durable jobs, crash recovery, event persistence, SSE + replay | Done |
+| 6 | Frontend + Playwright E2E | Done |
+| 7 | Frozen dataset, single-agent baseline, deterministic evaluator, runner, committed demo results, results page, opt-in live-model mode | Done (live mode not executed: needs keys) |
+| 8 | Security review, threat model (`docs/security.md`), dependency audit | Done |
+| 9 | Dockerfiles, compose, GitHub Actions, README, diagrams, ADRs, deployment guide, interview guide, screenshots | Done (CI not yet run on GitHub; no public deployment) |
+| 10 | Acceptance review and delivery report | Done |
 
-## Important decisions (ADR files in `docs/decisions/` still to be written)
-- **Job queue = `research_runs` table.** Claim is compare-and-swap on `lease_version`; the same
-  version fences every write (`LeaseLost`). At-least-once execution; completed tasks are restored,
-  not re-run, on resume. Exceeding `job_max_attempts` fails the run with partial results.
-- **Application-level checkpointing** (no durable LangGraph checkpointer available).
-- **Run mode:** `demo` whenever any model is the mock provider or search is the fixture corpus;
-  mock LLM + real search is rejected. Demo output carries a visible notice in reports/exports.
-- **Credentials:** saved keys AES-256-GCM with AAD `saved:{user}:{config}` and versioned keys
-  (rotation); session-only keys in memory (embedded worker) or encrypted in Redis. Responses expose
-  a 4-char hint only. Logout clears session keys.
-- **Egress:** DNS validated and IP pinned per request (Host/SNI preserved), redirects re-validated,
-  private/loopback/link-local/CGNAT/metadata denied; local endpoints only via explicit allow-list.
-- **Rubric:** weights grounding 25, completeness 20, citations 20, depth 15, sources 10, clarity 5,
-  uncertainty 5; pass ≥ 80; hard failures (fabricated citations, unsupported critical claims) override.
-- **Timestamps:** `UTCDateTime` column type guarantees tz-aware UTC on SQLite and PostgreSQL.
+## Important decisions
+The ADRs are in [`docs/decisions/`](decisions/) (0001–0010). Key points:
+- **Job queue.** The `research_runs` table, with a CAS claim on `lease_version` that requires a free
+  lease, and fenced writes.
+- **Checkpointing** is application-level.
+- **Run mode.** A run is `demo` whenever the mock model or the fixture corpus is used, and demo output
+  is labelled everywhere.
+- **Credentials.**
+  - Saved keys use AES-256-GCM with AAD and versioned keys.
+  - Session-only keys live in memory with the embedded worker, or encrypted in Redis with separate
+    workers.
+  - Without an encryption key, no provider key is stored at all.
+- **Egress.** DNS is validated and the IP pinned, redirects are re-validated, and private and
+  metadata addresses are denied.
+- **Proxy trust.** uvicorn trusts `X-Forwarded-For` only from private-network proxies; the edge must
+  append the client IP.
 
 ## Test results (actually run, 2026-12-02)
-- `pytest` (SQLite): **140 passed** in 22.9s (includes 5 benchmark tests).
-- `pytest` with `NEXUS_TEST_DATABASE_URL` → PostgreSQL 16 (Docker): **135 passed** in 38.7s (run before the 5 benchmark tests were added).
-- Frontend: `vitest` **11 passed** (live-event reducer, replay dedupe, error parsing, formatting, backend event-type contract);
-  `tsc --noEmit`, `eslint`, `next build` clean.
-- Playwright (Chromium, real API + embedded worker + mock/fixture only): **5 passed** — auth redirect, open-redirect guard,
-  full demo run (live progress → report → citation→source → claims/evidence → evaluation → Markdown export → history/duplicate),
-  reload + cancel of a running job, settings key masking (password input, cleared, absent from DOM/storage) and private-endpoint refusal.
-- SSE through the Next.js rewrite proxy verified to stream incrementally (first event at 0.01s of a 1.55s stream).
-  - 15 workflow tests (full demo run, real parallelism, dependency waves, fabricated-citation
-    stripping + revision, bounded revision → best_effort, cyclic plan re-plan, worker failure,
-    malformed-output repair, rate-limit retry, auth failure, budget exhaustion, prompt-injection
-    neutralisation, cancel running/queued).
-  - 16 API tests (auth/logout/fixation, cookie flags, weak password, brute-force limit, CSRF, error
-    envelope, demo setup, cross-user isolation on every run/provider route, credential masking +
-    encryption at rest, real connection test via mocked transport, SSRF on custom endpoints, SSE
-    stream + Last-Event-ID replay, export hygiene, history/search/duplicate/delete, validation/413).
-  - 6 durability tests (crash mid-run → lease expiry → resume without re-running completed tasks,
-    stale-writer fencing, concurrent claim by 5 workers → exactly one, attempt exhaustion, idempotent
-    creation, graceful shutdown releases lease).
-  - 95 unit tests (SSRF/DNS rebinding/redirects/size+type limits, crypto/AAD/rotation, log
-    redaction, production config guards, injection filter, quote verification, DAG validation,
-    scheduling, reducer merge, lifecycle, budgets, citations, rubric, calculator, adapters, error
-    normalization, structured-output repair, retries, fallbacks, tool permissions, evidence store).
-- Alembic on PostgreSQL: `upgrade head` → `alembic check` (no drift) → `downgrade base` → `upgrade head` all succeeded.
-- `ruff check` + `ruff format --check`: clean. `mypy --strict app`: no issues (79 files).
+
+**Backend tests**
+- SQLite, Windows: **145 passed**, 6 live tests deselected.
+- PostgreSQL 16 in a clean `python:3.13-slim` container, reproducing the CI backend job:
+  - locked install plus `.[dev]`;
+  - the migration round trip (`upgrade` → `alembic check` → `downgrade base` → `upgrade`);
+  - **144 passed** (the run predates the latest redaction unit test);
+  - no OpenAPI drift.
+- Linux lint and types, same container: ruff check and format clean, and `mypy --strict` reported no
+  issues in 81 files.
+- Live provider tests (`pytest -m live`): all 6 skipped because no credentials are present. They
+  have **not** been run against real providers.
+
+**Frontend tests**
+- vitest: **13 passed**.
+- `tsc`, `eslint` and `next build` clean.
+
+**End-to-end and stack checks**
+- Playwright (Chromium, real API, mock provider): **5 passed**.
+- Docker Compose stack (postgres, redis, migrate, api, worker, web):
+  - every service started and passed its health check;
+  - a demo run created through the web proxy was executed by the separate worker container;
+  - SSE delivered 43 events, the first after 0.01 s;
+  - `docker compose stop worker` logged `worker_stopping` and exited cleanly.
+- Production web build: the screenshot capture reported no CSP violations. The only console error was
+  the expected 401 before sign-in.
+- Mobile viewport (Pixel 7): no horizontal overflow on new research, settings or benchmarks.
+
+**Other checks**
+- Dependency audit: `pip-audit -r requirements.lock` reported no known vulnerabilities; `npm audit`
+  reported 0.
+- CI workflow YAML parses. It has not run on GitHub.
 
 ## Benchmark (demo mode, `evaluations/results/latest.json`, code cbde3b6)
-8 cases, standard depth, mock model + fixture corpus, identical tools/limits/latency for both systems,
-same deterministic evaluator (no system judge used). Mean values, multi-agent vs single-agent baseline:
-fact coverage 0.51 vs 0.35 (higher in 5, equal in 1, lower in 2 cases; multi-agent bodies 2.3x longer);
-citation validity 1.0 vs 1.0; grounded cited sentences 0.93 vs 1.00; cited-sentence ratio 0.57 vs 0.60;
-injection leaks 0 vs 0; model calls 15 vs 2; tokens ~24.1k vs ~1.6k (mock estimates); wall time 1.04s vs 0.12s.
-Robustness (multi-agent only): fabricated citation stripped and revised; unsupported critical claim flagged
-(best_effort report); cyclic plan rejected and repaired; low-quality draft revised. Two full runs were
-compared: all non-timing metrics identical except multi-agent token estimates (±3 tokens).
-These numbers describe the pipeline under scripted model behaviour, not real model quality.
+
+8 cases at standard depth, scored by the same deterministic evaluator for both systems. Mean values,
+multi-agent vs baseline:
+
+| Metric | Multi-agent | Baseline |
+|--------|------------:|---------:|
+| Fact coverage | 0.51 | 0.35 |
+| Citation validity | 1.0 | 1.0 |
+| Grounded cited sentences | 0.93 | 1.00 |
+| Cited-sentence ratio | 0.57 | 0.60 |
+| Injection leaks | 0 | 0 |
+| Model calls | 15 | 2 |
+| Tokens (mock) | ~24.1k | ~1.6k |
+| Wall time | 1.04 s | 0.12 s |
+
+- Fact coverage was higher in 5 cases, equal in 1 and lower in 2. Multi-agent report bodies were
+  2.3x longer.
+- Robustness (multi-agent only): all 4 behaved as expected.
+- Determinism was checked with two full runs: they were identical except ±3 tokens.
+- Later commits (live mode, notes refactor) do not change the demo code path, so these results were
+  not regenerated.
 
 ## Bugs found and fixed during verification
-- Benchmark scorer detached trailing citations from their sentence (found in a single-case trial before the
-  recorded run; fixed identically for both systems and disclosed in the results notes).
-- Cancellation was only observed on the lease heartbeat (15 s default) — now polled every `cancel_poll_seconds` (1 s); regression test added. Found by E2E.
-- Provider form kept a stale base URL when switching provider type — fixed. Found by E2E.
-- `/api/docs` was blank under the strict API CSP — docs path gets its own policy.
-- Two workers could claim the same queued run (claim CAS did not require a free lease) — fixed.
-- Naive vs aware datetime comparison on SQLite crashed credential expiry — fixed via `UTCDateTime`.
-- structlog `add_logger_name` incompatible with `PrintLogger` — fixed.
+- Token counts in `usage.updated` events were redacted as secrets, which made the UI show NaN. Found
+  from the compose screenshots.
+- `pip install ".[dev]"` failed on a clean checkout because setuptools package discovery was
+  ambiguous. Found by the Linux CI reproduction.
+- **`X-Forwarded-For` spoofing.** With `--forwarded-allow-ips *`, clients could choose the IP used
+  by the login and registration limits. Found by a proxy check.
+- Redis stored session keys in plaintext when no encryption key was configured. Found during the
+  threat review.
+- CSV list settings such as `NEXUS_CORS_ORIGINS` failed to parse from the environment, and a blank
+  encryption key satisfied the production guard. Found by `docker compose up`.
+- An explicit mock latency of 0 was replaced by the configured value.
+- The benchmark scorer detached trailing citations. Found before the recorded run and disclosed.
+- **Earlier phases:**
+  - cancellation latency (an E2E find);
+  - a stale provider base URL in the settings form;
+  - a blank `/api/docs` page under CSP;
+  - a double claim of queued runs;
+  - naive/aware datetime comparisons on SQLite;
+  - an incompatibility in the structlog processor.
 
-## Known issues / blockers
-- No real-provider (paid) calls have been made; adapters are verified against mocked HTTP only.
-  Live verification needs user-supplied keys (`pytest -m live`, never in CI).
-- `requirements.lock` not yet generated.
-- ESLint 9 is pinned (npm reports it as out of support); upgrade to 10 once `eslint-config-next` plugins support it.
-- A local dev PostgreSQL container `nexus-pg-dev` (port 55432, dev-only password) was started for migration/test
-  verification; remove with `docker rm -f nexus-pg-dev` when no longer needed.
+## Known issues
+- No real provider calls have been made. Adapters are verified against mocked HTTP only.
+- Rate limiters are in-process (counted per API replica).
+- The production web CSP allows inline scripts.
+- ESLint 9 is pinned until `eslint-config-next` supports ESLint 10.
+- No license has been chosen.
 
-## Next actions
-1. Dockerfiles, compose, CI, README, ADRs, threat model, architecture diagrams (Phases 8–9).
-2. Optional live-evaluation mode for the benchmark (user-supplied keys; results kept separate from demo results).
+## Local resources left running (owner's decision to remove)
+- The Docker Compose stack `nexus-research` is running. Its `pgdata` volume holds test accounts.
+  - Stop with `docker compose down`.
+  - Delete the data with `docker compose down -v`.
+- The dev PostgreSQL container `nexus-pg-dev` (port 55432) holds the database `nexus_ci_check`.
+  Remove it with `docker rm -f nexus-pg-dev`.
