@@ -235,6 +235,8 @@ The first GitHub Actions run 46934196699 on 2026-12-02 (commit fd1f591): all fiv
 
 ## Security
 
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
 See [docs/security.md](docs/security.md) for assets, trust boundaries and each threat with its
 mitigation and test. In summary:
 - Credentials are encrypted and never echoed.
