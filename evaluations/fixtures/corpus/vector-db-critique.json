@@ -1,0 +1,17 @@
+{
+  "id": "vector-db-critique",
+  "url": "fixture://corpus/vector-db-critique",
+  "title": "Do you need a dedicated vector database?",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2025-11-20",
+  "source_type": "blog",
+  "tags": [
+    "vector databases",
+    "postgresql",
+    "pgvector",
+    "critique",
+    "adoption"
+  ],
+  "text": "Many teams adopt a dedicated vector database before they need one. However, critics argue that relational databases with vector extensions are sufficient for most workloads below tens of millions of vectors. Keeping vectors next to transactional data simplifies consistency, backups and access control. Dedicated vector databases still offer advantages for very large collections, high query throughput and specialised index types. The right choice depends on scale, operational expertise and existing infrastructure.",
+  "behavior": "ok"
+}

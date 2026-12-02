@@ -1,0 +1,17 @@
+{
+  "id": "agents-risks",
+  "url": "fixture://corpus/agents-risks",
+  "title": "Risks of autonomous agents",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2026-02-11",
+  "source_type": "report",
+  "tags": [
+    "ai agents",
+    "risks",
+    "security",
+    "prompt injection",
+    "limitations"
+  ],
+  "text": "Indirect prompt injection is a leading security risk for autonomous agents that read web content. Agents should operate with least-privilege tool access so that injected instructions cannot trigger harmful actions. Unbounded agent loops can generate runaway costs, so production agents need hard budgets on calls and time. However, some researchers argue that strict sandboxes make agents too limited to be useful. Human review remains advisable for agent actions with external side effects.",
+  "behavior": "ok"
+}

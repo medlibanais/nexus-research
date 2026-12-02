@@ -1,0 +1,16 @@
+{
+  "id": "ev-europe-market",
+  "url": "fixture://corpus/ev-europe-market",
+  "title": "European electric vehicle market snapshot (synthetic)",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2025-08-30",
+  "source_type": "report",
+  "tags": [
+    "electric vehicles",
+    "europe",
+    "market",
+    "ev"
+  ],
+  "text": "In this synthetic dataset, battery electric vehicles accounted for 16% of new car registrations in the European electric vehicle market in the reference year. Plug-in hybrids accounted for a further 7% of registrations. Norway had by far the highest battery electric share among the tracked countries. Price remained the most frequently cited barrier to electric vehicle adoption in consumer surveys. Charging infrastructure density varied widely between European countries.",
+  "behavior": "ok"
+}

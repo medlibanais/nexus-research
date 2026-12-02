@@ -1,0 +1,15 @@
+{
+  "id": "rag-overview",
+  "url": "fixture://corpus/rag-overview",
+  "title": "Retrieval-augmented generation architectures",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2025-05-12",
+  "source_type": "documentation",
+  "tags": [
+    "rag",
+    "retrieval-augmented generation",
+    "architectures"
+  ],
+  "text": "Retrieval-augmented generation (RAG) combines a retriever that finds relevant documents with a language model that generates an answer grounded in them. The simplest RAG architecture retrieves the top-k chunks by embedding similarity and places them in the prompt. Hybrid retrieval combines keyword search such as BM25 with dense vector search to improve recall for rare terms. Re-ranking with a cross-encoder model reorders candidate chunks and usually improves precision at the cost of extra latency. Agentic RAG lets a model decide when and what to retrieve across multiple steps. Graph-based RAG organises knowledge as entities and relations to answer multi-hop questions.",
+  "behavior": "ok"
+}

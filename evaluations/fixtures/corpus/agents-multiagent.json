@@ -1,0 +1,16 @@
+{
+  "id": "agents-multiagent",
+  "url": "fixture://corpus/agents-multiagent",
+  "title": "Multi-agent orchestration patterns",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2025-12-05",
+  "source_type": "article",
+  "tags": [
+    "ai agents",
+    "multi-agent",
+    "orchestration",
+    "approaches"
+  ],
+  "text": "The orchestrator-worker pattern uses a central planner that delegates subtasks to parallel workers and merges their results. Parallel workers reduce wall-clock time for research tasks with independent subtopics. Multi-agent systems typically consume several times more tokens than a single agent on the same task. Critic or judge agents can catch errors, but their judgements are themselves model outputs and can be wrong. Explicit state machines make autonomous agent workflows easier to inspect and recover after failures.",
+  "behavior": "ok"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "ev-europe-outlook",
+  "url": "fixture://corpus/ev-europe-outlook",
+  "title": "Outlook for electric vehicles in Europe (synthetic)",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2026-01-09",
+  "source_type": "report",
+  "tags": [
+    "electric vehicles",
+    "europe",
+    "outlook",
+    "forecast",
+    "ev"
+  ],
+  "text": "The synthetic outlook scenario projects that battery electric vehicles could reach about 30% of new European registrations within three years. Falling battery costs are expected to narrow the price gap between electric vehicles and combustion vehicles. However, competition from lower-priced imports may pressure the margins of European manufacturers. Forecasts of electric vehicle adoption are highly sensitive to policy and energy prices.",
+  "behavior": "ok"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "agents-overview",
+  "url": "fixture://corpus/agents-overview",
+  "title": "Autonomous AI agents: an overview",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2025-04-22",
+  "source_type": "documentation",
+  "tags": [
+    "ai agents",
+    "autonomous agents",
+    "tool use",
+    "planning"
+  ],
+  "text": "An autonomous AI agent uses a language model to plan actions, call tools and observe results in a loop until a goal is met. Core capabilities of autonomous agents include task decomposition, tool use, memory and self-correction. Single-agent designs are simpler to build and debug. Multi-agent designs assign specialised roles such as planner, worker and critic to separate model invocations. Reliability of autonomous agents decreases as the number of steps grows, because errors compound across steps.",
+  "behavior": "ok"
+}

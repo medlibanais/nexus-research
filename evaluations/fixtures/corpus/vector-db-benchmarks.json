@@ -1,0 +1,17 @@
+{
+  "id": "vector-db-benchmarks",
+  "url": "fixture://corpus/vector-db-benchmarks",
+  "title": "Illustrative benchmark notes for vector search",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2025-09-15",
+  "source_type": "report",
+  "tags": [
+    "vector databases",
+    "benchmark",
+    "latency",
+    "recall",
+    "quantitative"
+  ],
+  "text": "In the synthetic benchmark described here, an HNSW index reached 95% recall at a median query latency of 4 milliseconds on one million vectors. An IVF index with product quantization used about 70% less memory than HNSW on the same dataset. Recall for the IVF configuration was 88% at comparable latency. Index build time for HNSW was roughly three times longer than for IVF. These figures are illustrative and depend heavily on hardware, dimensionality and parameter settings.",
+  "behavior": "ok"
+}

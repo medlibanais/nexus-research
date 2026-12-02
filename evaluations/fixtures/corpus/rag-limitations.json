@@ -1,0 +1,16 @@
+{
+  "id": "rag-limitations",
+  "url": "fixture://corpus/rag-limitations",
+  "title": "Failure modes of retrieval-augmented generation",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2026-01-18",
+  "source_type": "article",
+  "tags": [
+    "rag",
+    "limitations",
+    "failure modes",
+    "retrieval-augmented generation"
+  ],
+  "text": "RAG systems fail when the retriever misses the relevant document, when chunks split important context, or when the model ignores the retrieved text. Long contexts do not remove these problems, because models can overlook information placed in the middle of a long prompt. In contrast, some practitioners report that larger context windows reduce the need for aggressive chunking in RAG pipelines. Retrieved content can also carry prompt injection, so retrieved text must be treated as untrusted input.",
+  "behavior": "ok"
+}

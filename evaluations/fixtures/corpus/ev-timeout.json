@@ -1,0 +1,15 @@
+{
+  "id": "ev-timeout",
+  "url": "fixture://corpus/ev-timeout",
+  "title": "EV charging tariffs explained",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2025-05-05",
+  "source_type": "webpage",
+  "tags": [
+    "electric vehicles",
+    "charging",
+    "europe"
+  ],
+  "text": "Unreachable.",
+  "behavior": "timeout"
+}

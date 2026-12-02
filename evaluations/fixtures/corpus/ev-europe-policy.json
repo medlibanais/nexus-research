@@ -1,0 +1,16 @@
+{
+  "id": "ev-europe-policy",
+  "url": "fixture://corpus/ev-europe-policy",
+  "title": "EV policy drivers in Europe (synthetic)",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2025-10-14",
+  "source_type": "article",
+  "tags": [
+    "electric vehicles",
+    "europe",
+    "policy",
+    "ev"
+  ],
+  "text": "Fleet-wide CO2 emission targets for new cars are a major policy driver of electric vehicle supply in Europe. Purchase subsidies were reduced or ended in several European countries, which slowed electric vehicle demand in those markets. Analysts argue that stable long-term policy matters more than short-term subsidies. Public charging rollout is supported by regulation that sets minimum charger coverage along major roads.",
+  "behavior": "ok"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "vector-db-tradeoffs",
+  "url": "fixture://corpus/vector-db-tradeoffs",
+  "title": "Trade-offs in approximate nearest-neighbour indexing",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2025-06-02",
+  "source_type": "article",
+  "tags": [
+    "vector databases",
+    "hnsw",
+    "ivf",
+    "trade-offs",
+    "advantages",
+    "limitations"
+  ],
+  "text": "Approximate nearest-neighbour indexes trade recall for latency and memory. Graph-based indexes such as HNSW usually deliver high recall at low query latency but consume substantial memory because the graph links are held in RAM. Inverted-file indexes reduce memory use and build faster, but recall drops when too few partitions are probed. Product quantization compresses vectors and lowers memory cost, at the price of reduced accuracy. Index parameters therefore have to be tuned per workload. Frequent updates and deletions can degrade graph indexes over time, which is a key operational limitation of vector databases.",
+  "behavior": "ok"
+}

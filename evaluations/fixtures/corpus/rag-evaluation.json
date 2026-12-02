@@ -1,0 +1,16 @@
+{
+  "id": "rag-evaluation",
+  "url": "fixture://corpus/rag-evaluation",
+  "title": "Evaluating RAG systems",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2025-10-03",
+  "source_type": "report",
+  "tags": [
+    "rag",
+    "evaluation",
+    "faithfulness",
+    "retrieval-augmented generation"
+  ],
+  "text": "RAG evaluation usually separates retrieval quality from generation quality. Retrieval is measured with recall and precision of relevant chunks. Generation is measured with faithfulness, meaning whether every statement in the answer is supported by the retrieved context. LLM-as-judge methods are widely used for faithfulness scoring, but judges can be inconsistent and biased toward longer answers. Curated reference datasets remain necessary to calibrate automated judges.",
+  "behavior": "ok"
+}

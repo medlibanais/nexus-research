@@ -1,0 +1,15 @@
+{
+  "id": "vector-db-overview",
+  "url": "fixture://corpus/vector-db-overview",
+  "title": "Vector databases: core concepts",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2025-03-10",
+  "source_type": "documentation",
+  "tags": [
+    "vector databases",
+    "embeddings",
+    "ann"
+  ],
+  "text": "A vector database stores high-dimensional embeddings and retrieves the items most similar to a query vector. Similarity is usually measured with cosine similarity, dot product or Euclidean distance. Exact nearest-neighbour search scales linearly with the number of stored vectors, so production systems rely on approximate nearest-neighbour (ANN) indexes. Common ANN index families include graph-based indexes such as HNSW, inverted-file indexes such as IVF, and quantization methods such as product quantization. Vector databases typically combine an ANN index with metadata filtering, replication and access control. Embeddings are produced by machine learning models, so retrieval quality depends on the embedding model as much as on the database.",
+  "behavior": "ok"
+}

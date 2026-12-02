@@ -1,0 +1,15 @@
+{
+  "id": "vector-db-legacy",
+  "url": "fixture://corpus/vector-db-legacy",
+  "title": "Similarity search at scale (2015 overview)",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2015-04-01",
+  "source_type": "article",
+  "tags": [
+    "vector databases",
+    "similarity search",
+    "legacy"
+  ],
+  "text": "In 2015 most large-scale similarity search systems were built in-house on top of locality-sensitive hashing. Locality-sensitive hashing offered predictable performance but required many hash tables to reach good recall. Few general-purpose vector database products existed at the time. Engineers often stored vectors in flat files and loaded them into memory for batch search.",
+  "behavior": "ok"
+}

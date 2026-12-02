@@ -1,0 +1,15 @@
+{
+  "id": "rag-broken",
+  "url": "fixture://corpus/rag-broken",
+  "title": "RAG deployment checklist",
+  "author": "Nexus synthetic fixture corpus",
+  "published_at": "2025-07-07",
+  "source_type": "webpage",
+  "tags": [
+    "rag",
+    "deployment",
+    "architectures"
+  ],
+  "text": "This document is unreachable in the fixture corpus.",
+  "behavior": "error"
+}
