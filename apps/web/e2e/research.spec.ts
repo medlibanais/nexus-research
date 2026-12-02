@@ -135,3 +135,26 @@ test("settings: keys are masked, never echoed, and private endpoints are refused
   const storage = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
   expect(storage).not.toContain("SUPERSECRET");
 });
+
+test("production pages run under a nonce-based CSP without violations", async ({ page, request }) => {
+  test.skip(!process.env.CI, "the CSP is applied to production builds, which E2E uses in CI mode");
+  const violations: string[] = [];
+  page.on("console", (msg) => {
+    if (/Content.Security.Policy|Refused to (execute|load)/i.test(msg.text())) violations.push(msg.text());
+  });
+  page.on("pageerror", (err) => violations.push(err.message));
+
+  const first = (await request.get("/login")).headers()["content-security-policy"] ?? "";
+  const second = (await request.get("/login")).headers()["content-security-policy"] ?? "";
+  const scriptSrc = first.split("; ").find((d) => d.startsWith("script-src")) ?? "";
+  expect(scriptSrc).toMatch(/'nonce-[A-Za-z0-9+/=]+'/);
+  expect(scriptSrc).not.toContain("unsafe-inline");
+  expect(first).not.toEqual(second); // a fresh nonce per request
+
+  await register(page); // hydration, client navigation and API calls all work
+  await startRun(page, "How do vector databases index embeddings?");
+  await expect(page.getByText("Demo", { exact: false }).first()).toBeVisible();
+  await page.goto("/settings");
+  await page.goto("/benchmarks");
+  expect(violations).toEqual([]);
+});
