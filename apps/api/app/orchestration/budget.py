@@ -9,7 +9,7 @@ post-research phases so that research cannot starve analysis, verification and s
 from __future__ import annotations
 
 import time
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -39,19 +39,40 @@ class RunLimits(BaseModel):
 
 DEPTH_PRESETS: dict[str, RunLimits] = {
     "quick": RunLimits(
-        max_tasks=3, max_concurrent_workers=3, max_model_calls=24, max_search_requests=6, max_sources=12,
-        max_sources_per_task=3, max_queries_per_task=1, max_content_chars_per_source=6000,
-        max_duration_seconds=300, max_revision_rounds=1,
+        max_tasks=3,
+        max_concurrent_workers=3,
+        max_model_calls=24,
+        max_search_requests=6,
+        max_sources=12,
+        max_sources_per_task=3,
+        max_queries_per_task=1,
+        max_content_chars_per_source=6000,
+        max_duration_seconds=300,
+        max_revision_rounds=1,
     ),
     "standard": RunLimits(
-        max_tasks=5, max_concurrent_workers=4, max_model_calls=60, max_search_requests=15, max_sources=30,
-        max_sources_per_task=4, max_queries_per_task=2, max_content_chars_per_source=10_000,
-        max_duration_seconds=900, max_revision_rounds=2,
+        max_tasks=5,
+        max_concurrent_workers=4,
+        max_model_calls=60,
+        max_search_requests=15,
+        max_sources=30,
+        max_sources_per_task=4,
+        max_queries_per_task=2,
+        max_content_chars_per_source=10_000,
+        max_duration_seconds=900,
+        max_revision_rounds=2,
     ),
     "deep": RunLimits(
-        max_tasks=8, max_concurrent_workers=6, max_model_calls=140, max_search_requests=40, max_sources=60,
-        max_sources_per_task=6, max_queries_per_task=3, max_content_chars_per_source=16_000,
-        max_duration_seconds=1800, max_revision_rounds=2,
+        max_tasks=8,
+        max_concurrent_workers=6,
+        max_model_calls=140,
+        max_search_requests=40,
+        max_sources=60,
+        max_sources_per_task=6,
+        max_queries_per_task=3,
+        max_content_chars_per_source=16_000,
+        max_duration_seconds=1800,
+        max_revision_rounds=2,
     ),
 }
 
@@ -63,12 +84,12 @@ class BudgetExceeded(ProviderError):
 
 
 class RunBudget(BudgetGuard):
-    def __init__(self, limits: RunLimits, *, prior_usage: dict[str, object] | None = None) -> None:
+    def __init__(self, limits: RunLimits, *, prior_usage: dict[str, Any] | None = None) -> None:
         self.limits = limits
         self._clock = time.monotonic
-        prior: dict[str, object] = {k: v for k, v in (prior_usage or {}).items() if v is not None}
+        prior: dict[str, Any] = {k: v for k, v in (prior_usage or {}).items() if v is not None}
         # A resumed run keeps the time already spent by earlier attempts.
-        self.started_at = self._clock() - float(prior.get("elapsed_seconds", 0.0))  # type: ignore[arg-type]
+        self.started_at = self._clock() - float(prior.get("elapsed_seconds", 0.0))
         self.model_calls = int(prior.get("model_calls", 0))
         self.research_model_calls = int(prior.get("research_model_calls", 0))
         self.search_requests = int(prior.get("search_requests", 0))
@@ -99,10 +120,18 @@ class RunBudget(BudgetGuard):
             raise BudgetExceeded("model_calls", f"{self.limits.max_model_calls} calls used")
         if role == "researcher" and self.research_calls_remaining() <= 0:
             raise BudgetExceeded("research_model_calls", "research share of the model-call budget used")
-        if self.limits.max_total_tokens is not None and self.input_tokens + self.output_tokens >= self.limits.max_total_tokens:
+        if (
+            self.limits.max_total_tokens is not None
+            and self.input_tokens + self.output_tokens >= self.limits.max_total_tokens
+        ):
             raise BudgetExceeded("tokens", f"{self.limits.max_total_tokens} tokens used")
-        if self.limits.max_estimated_cost_usd is not None and self.cost_usd >= self.limits.max_estimated_cost_usd:
-            raise BudgetExceeded("estimated_cost", f"${self.limits.max_estimated_cost_usd:.2f} estimated spend reached")
+        if (
+            self.limits.max_estimated_cost_usd is not None
+            and self.cost_usd >= self.limits.max_estimated_cost_usd
+        ):
+            raise BudgetExceeded(
+                "estimated_cost", f"${self.limits.max_estimated_cost_usd:.2f} estimated spend reached"
+            )
         self.model_calls += 1
         if role == "researcher":
             self.research_model_calls += 1

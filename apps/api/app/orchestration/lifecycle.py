@@ -45,7 +45,9 @@ RUN_TRANSITIONS: dict[RunStatus, frozenset[RunStatus]] = {
     RunStatus.VERIFYING: frozenset({RunStatus.SYNTHESIZING, RunStatus.QUEUED, *_ENDINGS}),
     RunStatus.SYNTHESIZING: frozenset({RunStatus.EVALUATING, RunStatus.QUEUED, *_ENDINGS}),
     RunStatus.EVALUATING: frozenset({RunStatus.REVISING, RunStatus.QUEUED, *_ENDINGS}),
-    RunStatus.REVISING: frozenset({RunStatus.RESEARCHING, RunStatus.SYNTHESIZING, RunStatus.QUEUED, *_ENDINGS}),
+    RunStatus.REVISING: frozenset(
+        {RunStatus.RESEARCHING, RunStatus.SYNTHESIZING, RunStatus.QUEUED, *_ENDINGS}
+    ),
     RunStatus.COMPLETED: frozenset(),
     RunStatus.COMPLETED_WITH_LIMITATIONS: frozenset(),
     RunStatus.FAILED: frozenset(),
@@ -65,14 +67,18 @@ class TaskStatus(enum.StrEnum):
 TASK_TRANSITIONS: dict[TaskStatus, frozenset[TaskStatus]] = {
     TaskStatus.PENDING: frozenset({TaskStatus.RUNNING, TaskStatus.SKIPPED, TaskStatus.CANCELLED}),
     # RUNNING -> PENDING happens when a crashed worker's task is recovered.
-    TaskStatus.RUNNING: frozenset({TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.PENDING, TaskStatus.CANCELLED}),
+    TaskStatus.RUNNING: frozenset(
+        {TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.PENDING, TaskStatus.CANCELLED}
+    ),
     TaskStatus.COMPLETED: frozenset(),
     TaskStatus.FAILED: frozenset({TaskStatus.PENDING}),  # targeted retry
     TaskStatus.SKIPPED: frozenset(),
     TaskStatus.CANCELLED: frozenset(),
 }
 
-FINISHED_TASK_STATUSES = frozenset({TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.SKIPPED, TaskStatus.CANCELLED})
+FINISHED_TASK_STATUSES = frozenset(
+    {TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.SKIPPED, TaskStatus.CANCELLED}
+)
 
 
 class InvalidTransition(Exception):

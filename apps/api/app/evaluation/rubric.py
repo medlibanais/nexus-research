@@ -25,15 +25,17 @@ DETERMINISTIC_DIMENSIONS = ("factual_grounding", "citation_quality", "source_qua
 
 
 class RubricConfig(BaseModel):
-    weights: dict[str, float] = Field(default_factory=lambda: {
-        "factual_grounding": 0.25,
-        "research_completeness": 0.20,
-        "citation_quality": 0.20,
-        "analytical_depth": 0.15,
-        "source_quality": 0.10,
-        "clarity": 0.05,
-        "uncertainty_handling": 0.05,
-    })
+    weights: dict[str, float] = Field(
+        default_factory=lambda: {
+            "factual_grounding": 0.25,
+            "research_completeness": 0.20,
+            "citation_quality": 0.20,
+            "analytical_depth": 0.15,
+            "source_quality": 0.10,
+            "clarity": 0.05,
+            "uncertainty_handling": 0.05,
+        }
+    )
     pass_threshold: float = Field(default=80.0, ge=0, le=100)
 
     @model_validator(mode="after")
@@ -89,25 +91,37 @@ def deterministic_evaluation(
     factual = [c for c in claims if c.get("claim_type") in {"fact", "estimate"}] or claims
     weights = {"supported": 1.0, "partially_supported": 0.5}
     grounding = 100 * sum(weights.get(c["status"], 0.0) for c in factual) / len(factual) if factual else 0.0
-    critical_bad = [c["handle"] for c in claims if c.get("importance") == "critical"
-                    and c["status"] in {"contradicted", "insufficient_evidence", "unverified"}]
+    critical_bad = [
+        c["handle"]
+        for c in claims
+        if c.get("importance") == "critical"
+        and c["status"] in {"contradicted", "insufficient_evidence", "unverified"}
+    ]
     checks["unresolved_critical_claims"] = critical_bad
     if critical_bad:
         hard.append(f"critical claims lack support: {', '.join(critical_bad)}")
-    checks["claim_status_counts"] = {s: sum(1 for c in claims if c["status"] == s) for s in
-                                     ("supported", "partially_supported", "contradicted", "insufficient_evidence", "unverified")}
+    checks["claim_status_counts"] = {
+        s: sum(1 for c in claims if c["status"] == s)
+        for s in ("supported", "partially_supported", "contradicted", "insufficient_evidence", "unverified")
+    }
 
     # Source quality & duplicates.
     cited_records = [sources[h] for h in cited if h in sources]
     fps = [s.get("fingerprint") for s in sources.values()]
     checks["duplicate_sources"] = len(fps) - len(set(fps))
     domains = {s.get("domain") for s in cited_records}
-    mean_quality = sum(float(s.get("quality", {}).get("score", 0.5)) for s in cited_records) / len(cited_records) if cited_records else 0.0
+    mean_quality = (
+        sum(float(s.get("quality", {}).get("score", 0.5)) for s in cited_records) / len(cited_records)
+        if cited_records
+        else 0.0
+    )
     diversity_bonus = min(10.0, 2.5 * max(0, len(domains) - 1))
     source_quality = min(100.0, 100 * mean_quality + diversity_bonus)
 
     # Evidence provenance integrity.
-    orphan = [h for h, e in evidence.items() if e.get("source_handle") not in sources or not e.get("quote_verified")]
+    orphan = [
+        h for h, e in evidence.items() if e.get("source_handle") not in sources or not e.get("quote_verified")
+    ]
     checks["evidence_provenance_violations"] = orphan
     if orphan:
         hard.append(f"evidence without verified provenance: {', '.join(orphan[:5])}")
@@ -115,7 +129,9 @@ def deterministic_evaluation(
     # Task completion and resource limits.
     statuses = [t.get("status") for t in tasks.values()]
     checks["task_completion"] = {s: statuses.count(s) for s in sorted(set(statuses), key=str)}
-    checks["task_completion_ratio"] = round(statuses.count("completed") / len(statuses), 3) if statuses else 0.0
+    checks["task_completion_ratio"] = (
+        round(statuses.count("completed") / len(statuses), 3) if statuses else 0.0
+    )
     violations = []
     if usage.get("model_calls", 0) > limits.get("max_model_calls", float("inf")):
         violations.append("model_calls")

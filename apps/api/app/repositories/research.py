@@ -64,7 +64,9 @@ class RunRepository:
 
     async def set_status(self, status: str, **extra: Any) -> None:
         async with self._factory() as s, s.begin():
-            current = (await s.execute(select(ResearchRun.status).where(ResearchRun.id == self.run_id))).scalar_one()
+            current = (
+                await s.execute(select(ResearchRun.status).where(ResearchRun.id == self.run_id))
+            ).scalar_one()
             check_run_transition(current, status)
             await self._fenced_update(s, status=status, **extra)
 
@@ -78,26 +80,36 @@ class RunRepository:
 
         async with self._factory() as s, s.begin():
             now = _now()
-            await self._fenced_update(s, heartbeat_at=now, lease_expires_at=now + timedelta(seconds=lease_seconds))
+            await self._fenced_update(
+                s, heartbeat_at=now, lease_expires_at=now + timedelta(seconds=lease_seconds)
+            )
             return bool(
-                (await s.execute(select(ResearchRun.cancel_requested).where(ResearchRun.id == self.run_id))).scalar_one()
+                (
+                    await s.execute(select(ResearchRun.cancel_requested).where(ResearchRun.id == self.run_id))
+                ).scalar_one()
             )
 
     async def cancel_requested(self) -> bool:
         async with self._factory() as s:
             return bool(
-                (await s.execute(select(ResearchRun.cancel_requested).where(ResearchRun.id == self.run_id))).scalar_one()
+                (
+                    await s.execute(select(ResearchRun.cancel_requested).where(ResearchRun.id == self.run_id))
+                ).scalar_one()
             )
 
     # ------------------------------------------------------------------ plan & tasks
     async def load_plan(self) -> dict[str, Any] | None:
         async with self._factory() as s:
-            row = (await s.execute(select(ResearchPlan).where(ResearchPlan.run_id == self.run_id))).scalar_one_or_none()
+            row = (
+                await s.execute(select(ResearchPlan).where(ResearchPlan.run_id == self.run_id))
+            ).scalar_one_or_none()
             return dict(row.plan) if row else None
 
     async def save_plan(self, plan: dict[str, Any]) -> None:
         async with self._factory() as s, s.begin():
-            row = (await s.execute(select(ResearchPlan).where(ResearchPlan.run_id == self.run_id))).scalar_one_or_none()
+            row = (
+                await s.execute(select(ResearchPlan).where(ResearchPlan.run_id == self.run_id))
+            ).scalar_one_or_none()
             if row is None:
                 s.add(ResearchPlan(run_id=self.run_id, plan=plan))
             else:
@@ -107,17 +119,28 @@ class RunRepository:
         """Insert tasks and dependency edges idempotently (existing task keys are left untouched)."""
         async with self._factory() as s, s.begin():
             existing = {
-                k: i for k, i in (await s.execute(
-                    select(ResearchTask.task_key, ResearchTask.id).where(ResearchTask.run_id == self.run_id)
-                )).all()
+                k: i
+                for k, i in (
+                    await s.execute(
+                        select(ResearchTask.task_key, ResearchTask.id).where(
+                            ResearchTask.run_id == self.run_id
+                        )
+                    )
+                ).all()
             }
             new_rows: dict[str, ResearchTask] = {}
             for t in tasks:
                 if t["id"] in existing:
                     continue
                 row = ResearchTask(
-                    run_id=self.run_id, task_key=t["id"], title=t["title"], description=t.get("description", ""),
-                    spec=t, priority=t.get("priority", 2), origin=origin, revision_round=revision_round,
+                    run_id=self.run_id,
+                    task_key=t["id"],
+                    title=t["title"],
+                    description=t.get("description", ""),
+                    spec=t,
+                    priority=t.get("priority", 2),
+                    origin=origin,
+                    revision_round=revision_round,
                 )
                 s.add(row)
                 new_rows[t["id"]] = row
@@ -132,15 +155,25 @@ class RunRepository:
 
     async def load_tasks(self) -> list[ResearchTask]:
         async with self._factory() as s:
-            return list((await s.execute(
-                select(ResearchTask).where(ResearchTask.run_id == self.run_id).order_by(ResearchTask.created_at)
-            )).scalars())
+            return list(
+                (
+                    await s.execute(
+                        select(ResearchTask)
+                        .where(ResearchTask.run_id == self.run_id)
+                        .order_by(ResearchTask.created_at)
+                    )
+                ).scalars()
+            )
 
     async def update_task(self, task_key: str, *, status: str | None = None, **values: Any) -> None:
         async with self._factory() as s, s.begin():
-            task = (await s.execute(
-                select(ResearchTask).where(ResearchTask.run_id == self.run_id, ResearchTask.task_key == task_key)
-            )).scalar_one()
+            task = (
+                await s.execute(
+                    select(ResearchTask).where(
+                        ResearchTask.run_id == self.run_id, ResearchTask.task_key == task_key
+                    )
+                )
+            ).scalar_one()
             if status is not None and status != task.status:
                 check_task_transition(task.status, status)
                 task.status = status
@@ -150,9 +183,15 @@ class RunRepository:
     async def reset_interrupted_tasks(self) -> list[str]:
         """Tasks left RUNNING by a crashed worker go back to PENDING (their partial output is discarded)."""
         async with self._factory() as s, s.begin():
-            rows = list((await s.execute(
-                select(ResearchTask).where(ResearchTask.run_id == self.run_id, ResearchTask.status == "running")
-            )).scalars())
+            rows = list(
+                (
+                    await s.execute(
+                        select(ResearchTask).where(
+                            ResearchTask.run_id == self.run_id, ResearchTask.status == "running"
+                        )
+                    )
+                ).scalars()
+            )
             for row in rows:
                 row.status = "pending"
             return [r.task_key for r in rows]
@@ -178,7 +217,9 @@ class RunRepository:
 
     async def load_evidence(self) -> list[EvidenceItem]:
         async with self._factory() as s:
-            return list((await s.execute(select(EvidenceItem).where(EvidenceItem.run_id == self.run_id))).scalars())
+            return list(
+                (await s.execute(select(EvidenceItem).where(EvidenceItem.run_id == self.run_id))).scalars()
+            )
 
     async def update_evidence_status(self, statuses: dict[str, str]) -> None:
         async with self._factory() as s, s.begin():
@@ -194,9 +235,15 @@ class RunRepository:
             await s.execute(delete(Claim).where(Claim.run_id == self.run_id))
             for c in claims:
                 row = Claim(
-                    run_id=self.run_id, handle=c["handle"], text=c["text"], claim_type=c["claim_type"],
-                    importance=c["importance"], section=c.get("section"), status=c["status"],
-                    rationale=c.get("rationale", ""), uncertainty=c.get("uncertainty"),
+                    run_id=self.run_id,
+                    handle=c["handle"],
+                    text=c["text"],
+                    claim_type=c["claim_type"],
+                    importance=c["importance"],
+                    section=c.get("section"),
+                    status=c["status"],
+                    rationale=c.get("rationale", ""),
+                    uncertainty=c.get("uncertainty"),
                     verification=c.get("verification", {}),
                 )
                 s.add(row)
@@ -206,18 +253,33 @@ class RunRepository:
                 }
                 for handle, relation in sorted(links):
                     if handle in evidence_ids:
-                        s.add(ClaimEvidence(claim_id=row.id, evidence_id=evidence_ids[handle], relation=relation))
+                        s.add(
+                            ClaimEvidence(
+                                claim_id=row.id, evidence_id=evidence_ids[handle], relation=relation
+                            )
+                        )
 
     # ------------------------------------------------------------------ reports & evaluations
     async def next_report_version(self) -> int:
         async with self._factory() as s:
-            current = (await s.execute(select(func.max(Report.version)).where(Report.run_id == self.run_id))).scalar()
+            current = (
+                await s.execute(select(func.max(Report.version)).where(Report.run_id == self.run_id))
+            ).scalar()
             return int(current or 0) + 1
 
-    async def save_report(self, *, kind: str, title: str, markdown: str, structure: dict[str, Any]) -> tuple[str, int]:
+    async def save_report(
+        self, *, kind: str, title: str, markdown: str, structure: dict[str, Any]
+    ) -> tuple[str, int]:
         version = await self.next_report_version()
         async with self._factory() as s, s.begin():
-            row = Report(run_id=self.run_id, version=version, kind=kind, title=title, markdown=markdown, structure=structure)
+            row = Report(
+                run_id=self.run_id,
+                version=version,
+                kind=kind,
+                title=title,
+                markdown=markdown,
+                structure=structure,
+            )
             s.add(row)
             await s.flush()
             return row.id, version
@@ -226,29 +288,56 @@ class RunRepository:
         async with self._factory() as s, s.begin():
             await s.execute(update(Report).where(Report.id == report_id).values(kind=kind))
 
-    async def save_evaluation(self, *, report_id: str, round_: int, overall: float, decision: str, result: dict[str, Any]) -> str:
+    async def save_evaluation(
+        self, *, report_id: str, round_: int, overall: float, decision: str, result: dict[str, Any]
+    ) -> str:
         async with self._factory() as s, s.begin():
-            row = Evaluation(run_id=self.run_id, report_id=report_id, round=round_, overall_score=overall,
-                             decision=decision, result=result)
+            row = Evaluation(
+                run_id=self.run_id,
+                report_id=report_id,
+                round=round_,
+                overall_score=overall,
+                decision=decision,
+                result=result,
+            )
             s.add(row)
             await s.flush()
             return row.id
 
     async def add_usage(self, record: CallRecord) -> None:
         async with self._factory() as s, s.begin():
-            s.add(UsageRecord(
-                run_id=self.run_id, role=record.role, provider_kind=record.provider_kind, model=record.model,
-                input_tokens=record.input_tokens, output_tokens=record.output_tokens, latency_ms=record.latency_ms,
-                cost_estimate_usd=record.cost_estimate_usd, success=record.success,
-            ))
+            s.add(
+                UsageRecord(
+                    run_id=self.run_id,
+                    role=record.role,
+                    provider_kind=record.provider_kind,
+                    model=record.model,
+                    input_tokens=record.input_tokens,
+                    output_tokens=record.output_tokens,
+                    latency_ms=record.latency_ms,
+                    cost_estimate_usd=record.cost_estimate_usd,
+                    success=record.success,
+                )
+            )
 
     # ------------------------------------------------------------------ events
     async def max_event_seq(self) -> int:
         async with self._factory() as s:
-            return int((await s.execute(
-                select(func.max(ResearchEvent.seq)).where(ResearchEvent.run_id == self.run_id)
-            )).scalar() or 0)
+            return int(
+                (
+                    await s.execute(
+                        select(func.max(ResearchEvent.seq)).where(ResearchEvent.run_id == self.run_id)
+                    )
+                ).scalar()
+                or 0
+            )
 
-    async def append_event(self, seq: int, type_: str, task_key: str | None, payload: dict[str, Any], at: datetime) -> None:
+    async def append_event(
+        self, seq: int, type_: str, task_key: str | None, payload: dict[str, Any], at: datetime
+    ) -> None:
         async with self._factory() as s, s.begin():
-            s.add(ResearchEvent(run_id=self.run_id, seq=seq, type=type_, task_key=task_key, payload=payload, created_at=at))
+            s.add(
+                ResearchEvent(
+                    run_id=self.run_id, seq=seq, type=type_, task_key=task_key, payload=payload, created_at=at
+                )
+            )

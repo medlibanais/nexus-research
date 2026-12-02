@@ -113,8 +113,8 @@ class Settings(BaseSettings):
         if self.encryption_keys is None:
             return {}
         keys: dict[str, bytes] = {}
-        for entry in self.encryption_keys.get_secret_value().split(","):
-            entry = entry.strip()
+        for raw_entry in self.encryption_keys.get_secret_value().split(","):
+            entry = raw_entry.strip()
             if not entry:
                 continue
             version, sep, encoded = entry.partition(":")

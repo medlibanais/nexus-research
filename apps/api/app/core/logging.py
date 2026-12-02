@@ -39,7 +39,11 @@ def redact(value: Any, *, depth: int = 0) -> Any:
         return value
     if isinstance(value, Mapping):
         return {
-            k: (REDACTED if isinstance(k, str) and SENSITIVE_KEY_PATTERN.search(k) else redact(v, depth=depth + 1))
+            k: (
+                REDACTED
+                if isinstance(k, str) and SENSITIVE_KEY_PATTERN.search(k)
+                else redact(v, depth=depth + 1)
+            )
             for k, v in value.items()
         }
     if isinstance(value, list | tuple):
@@ -49,7 +53,9 @@ def redact(value: Any, *, depth: int = 0) -> Any:
     return value
 
 
-def redact_processor(_logger: Any, _method: str, event_dict: MutableMapping[str, Any]) -> MutableMapping[str, Any]:
+def redact_processor(
+    _logger: Any, _method: str, event_dict: MutableMapping[str, Any]
+) -> MutableMapping[str, Any]:
     for key in list(event_dict.keys()):
         if key in {"timestamp", "level", "logger"}:
             continue
@@ -63,8 +69,7 @@ def redact_processor(_logger: Any, _method: str, event_dict: MutableMapping[str,
 def configure_logging(level: str = "INFO", json_logs: bool = True) -> None:
     shared: list[Any] = [
         structlog.contextvars.merge_contextvars,
-        structlog.stdlib.add_log_level,
-        structlog.stdlib.add_logger_name,
+        structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso", utc=True),
         structlog.processors.format_exc_info,
         redact_processor,

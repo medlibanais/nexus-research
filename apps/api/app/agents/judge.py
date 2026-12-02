@@ -34,14 +34,28 @@ class JudgeAgent:
         self.llm = ctx.llm["judge"]
         self.rubric = rubric or RubricConfig()
 
-    async def run(self, *, report_markdown: str, structure: dict[str, Any], plan: dict[str, Any],
-                  claims: list[dict[str, Any]], tasks: dict[str, dict[str, Any]], can_revise: bool) -> Verdict:
+    async def run(
+        self,
+        *,
+        report_markdown: str,
+        structure: dict[str, Any],
+        plan: dict[str, Any],
+        claims: list[dict[str, Any]],
+        tasks: dict[str, dict[str, Any]],
+        can_revise: bool,
+    ) -> Verdict:
         store = self.ctx.store
         det = deterministic_evaluation(
             structure=structure,
             claims=claims,
-            sources={h: {"domain": s.domain, "quality": s.quality, "fingerprint": s.fingerprint} for h, s in store.sources.items()},
-            evidence={h: {"source_handle": e.source_handle, "quote_verified": e.quote_verified} for h, e in store.evidence.items()},
+            sources={
+                h: {"domain": s.domain, "quality": s.quality, "fingerprint": s.fingerprint}
+                for h, s in store.sources.items()
+            },
+            evidence={
+                h: {"source_handle": e.source_handle, "quote_verified": e.quote_verified}
+                for h, e in store.evidence.items()
+            },
             tasks=tasks,
             usage=self.ctx.budget.snapshot(),
             limits=self.ctx.limits.model_dump(),
@@ -49,17 +63,34 @@ class JudgeAgent:
         data = {
             "objective": self.ctx.objective,
             "research_questions": plan.get("research_questions", []),
-            "planned_tasks": [{"id": t.get("id", k), "title": t.get("title"), "status": t.get("status")} for k, t in tasks.items()],
+            "planned_tasks": [
+                {"id": t.get("id", k), "title": t.get("title"), "status": t.get("status")}
+                for k, t in tasks.items()
+            ],
             "report_markdown": report_markdown,
-            "claims": [{"handle": c["handle"], "text": c["text"], "status": c["status"], "importance": c["importance"]} for c in claims],
+            "claims": [
+                {
+                    "handle": c["handle"],
+                    "text": c["text"],
+                    "status": c["status"],
+                    "importance": c["importance"],
+                }
+                for c in claims
+            ],
             "automated_checks": det.checks,
         }
-        out = await self.llm.structured(system=JUDGE_SYSTEM, user=envelope("Evaluate this draft research report.", data),
-                                        schema=JudgeOutput, purpose="judge")
+        out = await self.llm.structured(
+            system=JUDGE_SYSTEM,
+            user=envelope("Evaluate this draft research report.", data),
+            schema=JudgeOutput,
+            purpose="judge",
+        )
         qualitative = out.scores.model_dump()
         # Blend model-judged completeness with the measured task completion ratio.
         qualitative["research_completeness"] = round(
-            0.5 * qualitative["research_completeness"] + 50 * float(det.checks.get("task_completion_ratio", 0.0)), 1
+            0.5 * qualitative["research_completeness"]
+            + 50 * float(det.checks.get("task_completion_ratio", 0.0)),
+            1,
         )
         scores = {**det.scores, **{k: float(v) for k, v in qualitative.items()}}
         overall = aggregate(scores, self.rubric)

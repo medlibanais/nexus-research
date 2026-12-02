@@ -9,7 +9,6 @@ from typing import Any
 from sqlalchemy import (
     BigInteger,
     Boolean,
-    DateTime,
     Float,
     ForeignKey,
     Index,
@@ -20,7 +19,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, IdMixin, TimestampMixin
+from app.models.base import Base, IdMixin, TimestampMixin, UTCDateTime
 
 # SQLite only auto-increments INTEGER PRIMARY KEY; PostgreSQL gets a BIGINT identity.
 BigIntPK = BigInteger().with_variant(Integer(), "sqlite")
@@ -47,8 +46,8 @@ class ResearchRun(IdMixin, TimestampMixin, Base):
     # --- job management ---
     cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
     lease_owner: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     # Incremented on every claim; used as a fencing token so a stale worker cannot write.
     lease_version: Mapped[int] = mapped_column(Integer, default=0)
@@ -61,8 +60,8 @@ class ResearchRun(IdMixin, TimestampMixin, Base):
     revision_round: Mapped[int] = mapped_column(Integer, default=0)
     final_report_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     final_score: Mapped[float | None] = mapped_column(Float, nullable=True)
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class ResearchPlan(IdMixin, TimestampMixin, Base):
@@ -86,8 +85,8 @@ class ResearchTask(IdMixin, TimestampMixin, Base):
     revision_round: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(16), default="pending")
     attempts: Mapped[int] = mapped_column(Integer, default=0)
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     result: Mapped[dict[str, Any]] = mapped_column(default=dict)  # structured findings
     tools_used: Mapped[list[Any]] = mapped_column(default=list)
     usage: Mapped[dict[str, Any]] = mapped_column(default=dict)
@@ -97,7 +96,9 @@ class ResearchTask(IdMixin, TimestampMixin, Base):
 class TaskDependency(Base):
     __tablename__ = "task_dependencies"
 
-    task_id: Mapped[str] = mapped_column(ForeignKey("research_tasks.id", ondelete="CASCADE"), primary_key=True)
+    task_id: Mapped[str] = mapped_column(
+        ForeignKey("research_tasks.id", ondelete="CASCADE"), primary_key=True
+    )
     depends_on_id: Mapped[str] = mapped_column(
         ForeignKey("research_tasks.id", ondelete="CASCADE"), primary_key=True
     )
@@ -115,7 +116,7 @@ class ResearchEvent(Base):
     type: Mapped[str] = mapped_column(String(48))
     task_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
     payload: Mapped[dict[str, Any]] = mapped_column(default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
 class Source(IdMixin, Base):
@@ -133,7 +134,7 @@ class Source(IdMixin, Base):
     title: Mapped[str | None] = mapped_column(String(500), nullable=True)
     author: Mapped[str | None] = mapped_column(String(300), nullable=True)
     published_at: Mapped[str | None] = mapped_column(String(32), nullable=True)  # ISO date or None
-    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    retrieved_at: Mapped[datetime] = mapped_column(UTCDateTime())
     source_type: Mapped[str] = mapped_column(String(32), default="unknown")
     fingerprint: Mapped[str] = mapped_column(String(64))
     excerpt: Mapped[str] = mapped_column(Text, default="")  # bounded relevant text, not full doc
@@ -155,7 +156,7 @@ class EvidenceItem(IdMixin, Base):
     classification: Mapped[str] = mapped_column(String(24))  # fact|statistic|opinion|estimate|...
     quote_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     verification_status: Mapped[str] = mapped_column(String(32), default="unverified")
-    extracted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    extracted_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
 class Claim(IdMixin, Base):

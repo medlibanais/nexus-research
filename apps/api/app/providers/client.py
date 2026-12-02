@@ -9,6 +9,7 @@ user-configured fallbacks, budget enforcement, global concurrency limits and usa
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import re
 from collections.abc import Awaitable, Callable
@@ -68,9 +69,8 @@ _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)
 
 def extract_json(text: str) -> dict[str, Any]:
     """Extract the first JSON object from model text (handles code fences and prose)."""
-    candidates = [m.group(1) for m in _FENCE.finditer(text)] + [text]
+    candidates = [m.group(1).strip() for m in _FENCE.finditer(text)] + [text.strip()]
     for candidate in candidates:
-        candidate = candidate.strip()
         start = candidate.find("{")
         if start < 0:
             continue
@@ -84,12 +84,15 @@ def extract_json(text: str) -> dict[str, Any]:
     raise ValueError("no JSON object found in model output")
 
 
-def estimate_cost(pricing: dict[str, float] | None, input_tokens: int | None, output_tokens: int | None) -> float | None:
+def estimate_cost(
+    pricing: dict[str, float] | None, input_tokens: int | None, output_tokens: int | None
+) -> float | None:
     if not pricing or input_tokens is None or output_tokens is None:
         return None
     try:
         return round(
-            input_tokens / 1e6 * float(pricing["input_per_mtok"]) + output_tokens / 1e6 * float(pricing["output_per_mtok"]),
+            input_tokens / 1e6 * float(pricing["input_per_mtok"])
+            + output_tokens / 1e6 * float(pricing["output_per_mtok"]),
             6,
         )
     except (KeyError, TypeError, ValueError):
@@ -141,7 +144,9 @@ class LLMClient:
             if asyncio.iscoroutine(maybe):
                 await maybe
 
-    async def _call_once(self, target: ModelTarget, request: GenerationRequest, fallback: bool) -> GenerationResult:
+    async def _call_once(
+        self, target: ModelTarget, request: GenerationRequest, fallback: bool
+    ) -> GenerationResult:
         if self._budget is not None:
             self._budget.reserve_model_call(self.role)
         try:
@@ -152,8 +157,19 @@ class LLMClient:
                 result = await target.provider.generate(request)
         except ProviderError as err:
             await self._record(
-                CallRecord(self.role, request.purpose, target.provider.kind, target.model, None, None, 0, None,
-                           success=False, fallback_used=fallback, error_kind=err.kind.value)
+                CallRecord(
+                    self.role,
+                    request.purpose,
+                    target.provider.kind,
+                    target.model,
+                    None,
+                    None,
+                    0,
+                    None,
+                    success=False,
+                    fallback_used=fallback,
+                    error_kind=err.kind.value,
+                )
             )
             raise
         await self._record(
@@ -172,14 +188,16 @@ class LLMClient:
         )
         return result
 
-    async def _generate_with_policy(self, build: Callable[[ModelTarget], GenerationRequest]) -> tuple[GenerationResult, ModelTarget]:
+    async def _generate_with_policy(
+        self, build: Callable[[ModelTarget], GenerationRequest]
+    ) -> tuple[GenerationResult, ModelTarget]:
         targets = [self.primary, *self.fallbacks]
         last_error: ProviderError | None = None
         for index, target in enumerate(targets):
             request = build(target)
             try:
                 result = await with_retries(
-                    lambda t=target, r=request, i=index: self._call_once(t, r, fallback=i > 0),
+                    functools.partial(self._call_once, target, request, fallback=index > 0),
                     self._retry,
                     sleep=self._sleep,
                 )
@@ -187,15 +205,18 @@ class LLMClient:
             except ProviderError as err:
                 last_error = err
                 # Only fall back for availability problems; auth/config errors need user action.
-                if err.kind not in {ErrorKind.TRANSIENT, ErrorKind.RATE_LIMITED, ErrorKind.TIMEOUT,
-                                    ErrorKind.MALFORMED_OUTPUT, ErrorKind.CONTEXT_LENGTH}:
+                if err.kind not in {
+                    ErrorKind.TRANSIENT,
+                    ErrorKind.RATE_LIMITED,
+                    ErrorKind.TIMEOUT,
+                    ErrorKind.MALFORMED_OUTPUT,
+                    ErrorKind.CONTEXT_LENGTH,
+                }:
                     raise
         assert last_error is not None
         raise last_error
 
-    async def text(
-        self, *, system: str, user: str, purpose: str, max_output_tokens: int = 1024
-    ) -> str:
+    async def text(self, *, system: str, user: str, purpose: str, max_output_tokens: int = 1024) -> str:
         def build(t: ModelTarget) -> GenerationRequest:
             return GenerationRequest(
                 model=t.model,
@@ -227,7 +248,8 @@ class LLMClient:
             prompt_schema = mode in {"json_object", "prompt"}
             return GenerationRequest(
                 model=t.model,
-                messages=messages or [ChatMessage("user", user + (_schema_instructions(json_schema) if prompt_schema else ""))],
+                messages=messages
+                or [ChatMessage("user", user + (_schema_instructions(json_schema) if prompt_schema else ""))],
                 system=system,
                 temperature=t.temperature,
                 max_output_tokens=max_output_tokens,

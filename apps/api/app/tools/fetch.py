@@ -24,7 +24,9 @@ from app.tools.fixtures import FixtureCorpus
 ALLOWED_CONTENT_TYPES = ("text/html", "application/xhtml+xml", "text/plain")
 MAX_TEXT_CHARS = 60_000
 
-RetrievalStatus = Literal["ok", "blocked", "too_large", "unsupported_type", "http_error", "timeout", "empty", "error"]
+RetrievalStatus = Literal[
+    "ok", "blocked", "too_large", "unsupported_type", "http_error", "timeout", "empty", "error"
+]
 
 
 class FetchInput(BaseModel):
@@ -61,7 +63,10 @@ def _classify(url: str) -> str:
 
 def extract_readable(html: str, url: str) -> tuple[str, str | None, str | None, str | None]:
     """Return (text, title, author, date) using trafilatura; no scripts are executed."""
-    text = trafilatura.extract(html, url=url, include_comments=False, include_tables=True, favor_precision=True) or ""
+    text = (
+        trafilatura.extract(html, url=url, include_comments=False, include_tables=True, favor_precision=True)
+        or ""
+    )
     meta = trafilatura.extract_metadata(html, default_url=url)
     title = getattr(meta, "title", None) if meta else None
     author = getattr(meta, "author", None) if meta else None
@@ -92,10 +97,18 @@ class PageFetcher:
         if url.startswith("fixture://"):
             return await self._fetch_fixture(url, base)
         if not self._allow_network or self._client is None:
-            return FetchedPage(**base, final_url=url, status="blocked", detail="network retrieval is disabled in this run mode")
+            return FetchedPage(
+                **base,
+                final_url=url,
+                status="blocked",
+                detail="network retrieval is disabled in this run mode",
+            )
         try:
             result = await safe_get(
-                self._client, url, max_bytes=self._max_bytes, allowed_content_types=ALLOWED_CONTENT_TYPES,
+                self._client,
+                url,
+                max_bytes=self._max_bytes,
+                allowed_content_types=ALLOWED_CONTENT_TYPES,
                 deadline_seconds=self._timeout,
             )
         except EgressDenied as exc:
@@ -109,35 +122,58 @@ class PageFetcher:
         except httpx.HTTPError as exc:
             return FetchedPage(**base, final_url=url, status="error", detail=type(exc).__name__)
         if result.status_code >= 400:
-            return FetchedPage(**base, final_url=result.final_url, status="http_error", detail=f"HTTP {result.status_code}")
+            return FetchedPage(
+                **base, final_url=result.final_url, status="http_error", detail=f"HTTP {result.status_code}"
+            )
         raw = result.body.decode("utf-8", errors="replace")
         if result.content_type == "text/plain":
             text, title, author, date = raw, None, None, None
         else:
             # trafilatura is CPU-bound; keep the event loop responsive.
             text, title, author, date = await asyncio.to_thread(extract_readable, raw, result.final_url)
-        return self._finish(base, result.final_url, text, title, author, date, _classify(result.final_url), False)
+        return self._finish(
+            base, result.final_url, text, title, author, date, _classify(result.final_url), False
+        )
 
     async def _fetch_fixture(self, url: str, base: dict[str, Any]) -> FetchedPage:
         doc = self._corpus.get(url) if self._corpus else None
         if doc is None:
-            return FetchedPage(**base, final_url=url, status="http_error", detail="fixture not found", is_fixture=True)
+            return FetchedPage(
+                **base, final_url=url, status="http_error", detail="fixture not found", is_fixture=True
+            )
         if doc.behavior == "error":
-            return FetchedPage(**base, final_url=url, status="error", detail="simulated retrieval failure", is_fixture=True)
+            return FetchedPage(
+                **base, final_url=url, status="error", detail="simulated retrieval failure", is_fixture=True
+            )
         if doc.behavior == "timeout":
-            return FetchedPage(**base, final_url=url, status="timeout", detail="simulated timeout", is_fixture=True)
-        return self._finish(base, url, doc.text, doc.title, doc.author, doc.published_at, doc.source_type, True)
+            return FetchedPage(
+                **base, final_url=url, status="timeout", detail="simulated timeout", is_fixture=True
+            )
+        return self._finish(
+            base, url, doc.text, doc.title, doc.author, doc.published_at, doc.source_type, True
+        )
 
     @staticmethod
     def _finish(
-        base: dict[str, Any], final_url: str, text: str, title: str | None, author: str | None,
-        date: str | None, source_type: str, is_fixture: bool,
+        base: dict[str, Any],
+        final_url: str,
+        text: str,
+        title: str | None,
+        author: str | None,
+        date: str | None,
+        source_type: str,
+        is_fixture: bool,
     ) -> FetchedPage:
         text = normalize_text(text)[:MAX_TEXT_CHARS]
         clean, removed = neutralize_instructions(text)
         if not clean.strip():
-            return FetchedPage(**base, final_url=final_url, status="empty", detail="no readable content",
-                               is_fixture=is_fixture)
+            return FetchedPage(
+                **base,
+                final_url=final_url,
+                status="empty",
+                detail="no readable content",
+                is_fixture=is_fixture,
+            )
         return FetchedPage(
             **base,
             final_url=final_url,

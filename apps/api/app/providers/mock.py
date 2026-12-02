@@ -100,17 +100,27 @@ class MockProvider(LLMProvider):
         if fault == "delay":
             await asyncio.sleep(next(f.delay_seconds for f in self._faults if f.kind == "delay"))
         elif fault is not None and fault != "malformed":
-            raise ProviderError(ErrorKind(fault), f"injected {fault} fault", provider=self.kind,
-                                retry_after=0.0 if fault == "rate_limited" else None)
+            raise ProviderError(
+                ErrorKind(fault),
+                f"injected {fault} fault",
+                provider=self.kind,
+                retry_after=0.0 if fault == "rate_limited" else None,
+            )
 
         if request.purpose == "connection_test":
             payload: dict[str, Any] | str = "ok"
         else:
             handler = self._handlers.get(request.purpose.split(":")[0])
             if handler is None:
-                raise ProviderError(ErrorKind.UNSUPPORTED, f"mock has no behaviour for {request.purpose!r}", provider=self.kind)
+                raise ProviderError(
+                    ErrorKind.UNSUPPORTED,
+                    f"mock has no behaviour for {request.purpose!r}",
+                    provider=self.kind,
+                )
             last_user = next((m.content for m in reversed(request.messages) if m.role == "user"), "")
-            data = extract_data_block(request.messages[0].content if request.messages else "") or extract_data_block(last_user)
+            data = extract_data_block(
+                request.messages[0].content if request.messages else ""
+            ) or extract_data_block(last_user)
             payload = handler(request, data)
 
         if fault == "malformed":

@@ -46,6 +46,10 @@ ignore = [
   "S101",    # assert is used in tests
   "RUF012",
   "PLC0415", # local imports used deliberately to avoid import cycles
+  "E501",    # line length is enforced by `ruff format`; remaining long lines are unsplittable strings
+  "PLR0911", "PLR0912", "PLR0915", # orchestration/agent steps are linear pipelines; splitting hurts readability
+  "PLR0917", # FastAPI endpoints declare dependencies positionally
+  "ASYNC109", # explicit per-call timeouts are forwarded to httpx, not used as a cancellation scope
 ]
 
 [tool.ruff.lint.per-file-ignores]

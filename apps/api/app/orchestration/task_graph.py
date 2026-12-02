@@ -28,7 +28,7 @@ def find_cycle(edges: Mapping[str, list[str]]) -> list[str] | None:
             if dep not in color:
                 continue
             if color[dep] == grey:
-                return [*stack[stack.index(dep):], dep]
+                return [*stack[stack.index(dep) :], dep]
             if color[dep] == white:
                 found = visit(dep)
                 if found:
@@ -94,7 +94,9 @@ class ScheduleDecision:
     finished: bool
 
 
-def schedule(statuses: Mapping[str, str], deps: Mapping[str, list[str]], priorities: Mapping[str, int]) -> ScheduleDecision:
+def schedule(
+    statuses: Mapping[str, str], deps: Mapping[str, list[str]], priorities: Mapping[str, int]
+) -> ScheduleDecision:
     """Pick runnable tasks: pending tasks whose dependencies all completed.
 
     A pending task whose dependency failed/skipped/cancelled is blocked (it would lack the input it
@@ -106,12 +108,17 @@ def schedule(statuses: Mapping[str, str], deps: Mapping[str, list[str]], priorit
         if status != TaskStatus.PENDING:
             continue
         dep_states = [statuses.get(d, TaskStatus.COMPLETED) for d in deps.get(key, [])]
-        failed = [d for d, s in zip(deps.get(key, []), dep_states, strict=True)
-                  if s in {TaskStatus.FAILED, TaskStatus.SKIPPED, TaskStatus.CANCELLED}]
+        failed = [
+            d
+            for d, s in zip(deps.get(key, []), dep_states, strict=True)
+            if s in {TaskStatus.FAILED, TaskStatus.SKIPPED, TaskStatus.CANCELLED}
+        ]
         if failed:
             blocked[key] = f"dependency did not complete: {', '.join(failed)}"
         elif all(s == TaskStatus.COMPLETED for s in dep_states):
             ready.append(key)
     ready.sort(key=lambda k: (priorities.get(k, 2), k))
-    still_pending = any(s in {TaskStatus.PENDING, TaskStatus.RUNNING} for k, s in statuses.items() if k not in blocked)
+    still_pending = any(
+        s in {TaskStatus.PENDING, TaskStatus.RUNNING} for k, s in statuses.items() if k not in blocked
+    )
     return ScheduleDecision(ready=ready, blocked=blocked, finished=not ready and not still_pending)

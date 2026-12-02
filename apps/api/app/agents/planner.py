@@ -21,7 +21,9 @@ class PlannerAgent:
     def __init__(self, llm: LLMClient) -> None:
         self.llm = llm
 
-    async def run(self, *, objective: str, instructions: str, preferences: dict[str, Any], limits: RunLimits) -> tuple[ResearchPlan, list[str]]:
+    async def run(
+        self, *, objective: str, instructions: str, preferences: dict[str, Any], limits: RunLimits
+    ) -> tuple[ResearchPlan, list[str]]:
         data = {
             "objective": objective,
             "additional_instructions": instructions,
@@ -34,12 +36,17 @@ class PlannerAgent:
         rejected: list[str] = []
         for _ in range(2):
             prompt = envelope(task, data)
-            plan = await self.llm.structured(system=PLANNER_SYSTEM, user=prompt, schema=ResearchPlan, purpose="planner")
+            plan = await self.llm.structured(
+                system=PLANNER_SYSTEM, user=prompt, schema=ResearchPlan, purpose="planner"
+            )
             try:
                 validate_plan(plan, max_tasks=limits.max_tasks)
                 return plan, rejected
             except PlanValidationError as exc:
                 rejected.extend(exc.problems)
                 data["previous_plan_problems"] = exc.problems
-                task = "Your previous plan was invalid. Fix these problems and return a corrected plan: " + "; ".join(exc.problems)
+                task = (
+                    "Your previous plan was invalid. Fix these problems and return a corrected plan: "
+                    + "; ".join(exc.problems)
+                )
         raise PlanValidationError(rejected)

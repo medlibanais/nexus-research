@@ -28,7 +28,9 @@ GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 class GeminiProvider(LLMProvider):
     kind = "gemini"
 
-    def __init__(self, *, client: httpx.AsyncClient, api_key: str | None, base_url: str | None = None) -> None:
+    def __init__(
+        self, *, client: httpx.AsyncClient, api_key: str | None, base_url: str | None = None
+    ) -> None:
         if not api_key:
             raise ProviderError(ErrorKind.INVALID_CONFIG, "an API key is required", provider=self.kind)
         self._client = client
@@ -74,7 +76,9 @@ class GeminiProvider(LLMProvider):
         if not candidates:
             reason = (body.get("promptFeedback") or {}).get("blockReason")
             if reason:
-                raise ProviderError(ErrorKind.CONTENT_FILTERED, f"prompt blocked: {reason}", provider=self.kind)
+                raise ProviderError(
+                    ErrorKind.CONTENT_FILTERED, f"prompt blocked: {reason}", provider=self.kind
+                )
             raise ProviderError(ErrorKind.MALFORMED_OUTPUT, "response has no candidates", provider=self.kind)
         first = candidates[0]
         parts = (first.get("content") or {}).get("parts") or []
@@ -89,10 +93,14 @@ class GeminiProvider(LLMProvider):
         )
 
     async def list_models(self) -> list[ModelInfo]:
-        body = await get_json(self._client, self.kind, f"{self._base}/models?pageSize=200", headers=self._headers())
+        body = await get_json(
+            self._client, self.kind, f"{self._base}/models?pageSize=200", headers=self._headers()
+        )
         out: list[ModelInfo] = []
         for m in body.get("models") or []:
-            if not isinstance(m, dict) or "generateContent" not in (m.get("supportedGenerationMethods") or []):
+            if not isinstance(m, dict) or "generateContent" not in (
+                m.get("supportedGenerationMethods") or []
+            ):
                 continue
             out.append(
                 ModelInfo(

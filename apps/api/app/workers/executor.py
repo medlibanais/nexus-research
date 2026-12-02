@@ -69,9 +69,13 @@ class RunExecutor:
             ids.update(f.get("provider_config_id") for f in target.get("fallbacks", []))
         ids.discard(None)
         async with self._factory() as s:
-            rows = (await s.execute(
-                select(ProviderConfig).where(ProviderConfig.id.in_(ids), ProviderConfig.user_id == run.user_id)
-            )).scalars()
+            rows = (
+                await s.execute(
+                    select(ProviderConfig).where(
+                        ProviderConfig.id.in_(ids), ProviderConfig.user_id == run.user_id
+                    )
+                )
+            ).scalars()
             return {r.id: r for r in rows}
 
     async def _build_context(self, run: ResearchRun, repo: RunRepository, pf: ProviderFactory) -> RunContext:
@@ -84,17 +88,23 @@ class RunExecutor:
         async def provider_for(config_id: str) -> tuple[LLMProvider, ProviderConfig]:
             config = configs.get(config_id)
             if config is None:
-                raise WorkflowFailure("provider_missing", "A provider configuration used by this run was deleted.")
+                raise WorkflowFailure(
+                    "provider_missing", "A provider configuration used by this run was deleted."
+                )
             if config_id not in providers:
                 key = await self._credentials.resolve(config)
-                providers[config_id] = pf.llm(config.kind, api_key=key, base_url=config.base_url, params=config.params)
+                providers[config_id] = pf.llm(
+                    config.kind, api_key=key, base_url=config.base_url, params=config.params
+                )
             return providers[config_id], config
 
         async def usage_sink(record: CallRecord) -> None:
             await repo.add_usage(record)
             if record.fallback_used and record.success:
-                await emitter.emit(EventType.MODEL_FALLBACK, {"role": record.role, "model": record.model,
-                                                              "provider": record.provider_kind})
+                await emitter.emit(
+                    EventType.MODEL_FALLBACK,
+                    {"role": record.role, "model": record.model, "provider": record.provider_kind},
+                )
 
         routing: dict[str, Any] = run.config["routing"]
         clients: dict[str, LLMClient] = {}
@@ -104,36 +114,73 @@ class RunExecutor:
             fallbacks = []
             for fb in target.get("fallbacks", []):
                 fb_provider, fb_cfg = await provider_for(fb["provider_config_id"])
-                fallbacks.append(ModelTarget(fb_provider, fb["model"], fb_cfg.params.get("temperature"), fb_cfg.params.get("pricing")))
+                fallbacks.append(
+                    ModelTarget(
+                        fb_provider,
+                        fb["model"],
+                        fb_cfg.params.get("temperature"),
+                        fb_cfg.params.get("pricing"),
+                    )
+                )
             clients[role] = LLMClient(
                 role=role,
-                primary=ModelTarget(provider, target["model"], cfg.params.get("temperature"), cfg.params.get("pricing")),
-                fallbacks=fallbacks, retry=self._retry, budget=budget, usage_sink=usage_sink,
+                primary=ModelTarget(
+                    provider, target["model"], cfg.params.get("temperature"), cfg.params.get("pricing")
+                ),
+                fallbacks=fallbacks,
+                retry=self._retry,
+                budget=budget,
+                usage_sink=usage_sink,
                 semaphore=self._llm_semaphore,
             )
 
         search_cfg = configs.get(run.config.get("search_provider_config_id", ""))
         if search_cfg is None:
-            raise WorkflowFailure("search_missing", "The research integration used by this run is not configured.")
+            raise WorkflowFailure(
+                "search_missing", "The research integration used by this run is not configured."
+            )
         search_key = await self._credentials.resolve(search_cfg)
         backend = pf.search(search_cfg.kind, api_key=search_key)
         fetcher = PageFetcher(
             client=None if backend.is_fixture else pf.http_client(self._settings.fetch_timeout_seconds),
-            corpus=pf.corpus(), max_bytes=self._settings.fetch_max_bytes,
-            timeout_seconds=self._settings.fetch_timeout_seconds, allow_network=not backend.is_fixture,
+            corpus=pf.corpus(),
+            max_bytes=self._settings.fetch_max_bytes,
+            timeout_seconds=self._settings.fetch_timeout_seconds,
+            allow_network=not backend.is_fixture,
         )
-        tools: dict[str, Tool] = {"web_search": WebSearchTool(backend), "fetch_page": FetchPageTool(fetcher),
-                                  "calculator": CalculatorTool()}
-        store = EvidenceStore(max_sources=limits.max_sources, max_chars_per_source=limits.max_content_chars_per_source,
-                              persist_source=repo.insert_source, persist_evidence=repo.insert_evidence)
+        tools: dict[str, Tool] = {
+            "web_search": WebSearchTool(backend),
+            "fetch_page": FetchPageTool(fetcher),
+            "calculator": CalculatorTool(),
+        }
+        store = EvidenceStore(
+            max_sources=limits.max_sources,
+            max_chars_per_source=limits.max_content_chars_per_source,
+            persist_source=repo.insert_source,
+            persist_evidence=repo.insert_evidence,
+        )
         return RunContext(
-            run_id=run.id, mode=run.mode, objective=run.objective, instructions=run.instructions,
-            preferences=run.config.get("preferences", {}), limits=limits, llm=clients, tools=tools,
-            store=store, budget=budget, repo=repo, events=emitter,
+            run_id=run.id,
+            mode=run.mode,
+            objective=run.objective,
+            instructions=run.instructions,
+            preferences=run.config.get("preferences", {}),
+            limits=limits,
+            llm=clients,
+            tools=tools,
+            store=store,
+            budget=budget,
+            repo=repo,
+            events=emitter,
         )
 
     async def _restore(self, ctx: RunContext, repo: RunRepository, run: ResearchRun) -> WorkflowState:
-        state: WorkflowState = {"run_id": run.id, "revision_round": run.revision_round, "limitations": [], "errors": []}
+        state: WorkflowState = {
+            "run_id": run.id,
+            "revision_round": run.revision_round,
+            "limitations": [],
+            "errors": [],
+        }
         plan = await repo.load_plan()
         if plan is None:
             return state
@@ -143,26 +190,60 @@ class RunExecutor:
         evidence = await repo.load_evidence()
         src_by_id = {s.id: s for s in sources}
         ctx.store.restore(
-            [SourceRecord(handle=s.handle, url=s.url, canonical_url=s.canonical_url, domain=s.domain, title=s.title,
-                          author=s.author, published_at=s.published_at, retrieved_at=s.retrieved_at.isoformat(),
-                          source_type=s.source_type, fingerprint=s.fingerprint, retrieval_status=s.retrieval_status,
-                          quality=s.quality, is_fixture=s.is_fixture, text=s.excerpt, id=s.id) for s in sources],
-            [EvidenceRecord(handle=e.handle, source_handle=src_by_id[e.source_id].handle, task_key=e.task_key,
-                            excerpt=e.excerpt, statement=e.statement, classification=e.classification,
-                            quote_verified=e.quote_verified, verification_status=e.verification_status, id=e.id)
-             for e in evidence if e.source_id in src_by_id],
+            [
+                SourceRecord(
+                    handle=s.handle,
+                    url=s.url,
+                    canonical_url=s.canonical_url,
+                    domain=s.domain,
+                    title=s.title,
+                    author=s.author,
+                    published_at=s.published_at,
+                    retrieved_at=s.retrieved_at.isoformat(),
+                    source_type=s.source_type,
+                    fingerprint=s.fingerprint,
+                    retrieval_status=s.retrieval_status,
+                    quality=s.quality,
+                    is_fixture=s.is_fixture,
+                    text=s.excerpt,
+                    id=s.id,
+                )
+                for s in sources
+            ],
+            [
+                EvidenceRecord(
+                    handle=e.handle,
+                    source_handle=src_by_id[e.source_id].handle,
+                    task_key=e.task_key,
+                    excerpt=e.excerpt,
+                    statement=e.statement,
+                    classification=e.classification,
+                    quote_verified=e.quote_verified,
+                    verification_status=e.verification_status,
+                    id=e.id,
+                )
+                for e in evidence
+                if e.source_id in src_by_id
+            ],
         )
         state["plan"] = plan
         state["tasks"] = {
-            t.task_key: _task_view(t.spec, t.status, origin=t.origin, attempts=t.attempts, error=t.error, **(t.result or {}))
+            t.task_key: _task_view(
+                t.spec, t.status, origin=t.origin, attempts=t.attempts, error=t.error, **(t.result or {})
+            )
             for t in tasks
         }
         state["sources"] = {h: s.public() for h, s in ctx.store.sources.items()}
         state["evidence"] = {h: vars(e).copy() for h, e in ctx.store.evidence.items()}
-        await ctx.events.emit(EventType.RUN_RESUMED, {
-            "completed_tasks": [t.task_key for t in tasks if t.status == "completed"],
-            "restarted_tasks": interrupted, "sources": len(sources), "evidence": len(evidence),
-        })
+        await ctx.events.emit(
+            EventType.RUN_RESUMED,
+            {
+                "completed_tasks": [t.task_key for t in tasks if t.status == "completed"],
+                "restarted_tasks": interrupted,
+                "sources": len(sources),
+                "evidence": len(evidence),
+            },
+        )
         return state
 
     # ------------------------------------------------------------------ execution
@@ -181,10 +262,14 @@ class RunExecutor:
                 await self._fail(repo, run, exc)
                 return RunStatus.FAILED.value
             if run.attempts <= 1 and run.status == RunStatus.QUEUED.value:
-                await ctx.events.emit(EventType.RUN_STARTED, {"mode": run.mode, "depth": run.depth,
-                                                              "limits": ctx.limits.model_dump()})
+                await ctx.events.emit(
+                    EventType.RUN_STARTED,
+                    {"mode": run.mode, "depth": run.depth, "limits": ctx.limits.model_dump()},
+                )
             state = await self._restore(ctx, repo, run)
-            graph_task = asyncio.create_task(GRAPH.ainvoke(state, config={"recursion_limit": 250}, context=ctx))
+            graph_task = asyncio.create_task(
+                GRAPH.ainvoke(state, config={"recursion_limit": 250}, context=ctx)
+            )
             heartbeat = asyncio.create_task(self._heartbeat(repo, ctx, graph_task, cancel_requested))
             try:
                 await graph_task
@@ -215,9 +300,18 @@ class RunExecutor:
                     await heartbeat
             await pf.aclose()
 
-    async def _heartbeat(self, repo: RunRepository, ctx: RunContext, graph_task: asyncio.Task[Any],
-                         cancel_requested: asyncio.Event) -> None:
-        interval = min(self._settings.job_heartbeat_seconds, 2.0) if self._settings.environment == "test" else self._settings.job_heartbeat_seconds
+    async def _heartbeat(
+        self,
+        repo: RunRepository,
+        ctx: RunContext,
+        graph_task: asyncio.Task[Any],
+        cancel_requested: asyncio.Event,
+    ) -> None:
+        interval = (
+            min(self._settings.job_heartbeat_seconds, 2.0)
+            if self._settings.environment == "test"
+            else self._settings.job_heartbeat_seconds
+        )
         while not graph_task.done():
             try:
                 cancel = await repo.heartbeat(self._settings.job_lease_seconds)
@@ -236,25 +330,45 @@ class RunExecutor:
             if task.status in {"pending", "running"}:
                 await repo.update_task(task.task_key, status="cancelled")
         snapshot = ctx.budget.snapshot()
-        await repo.set_status(RunStatus.CANCELLED.value, usage=snapshot, completed_at=datetime.now(UTC),
-                              lease_owner=None, lease_expires_at=None,
-                              limitations=["The run was cancelled by the user; partial results were preserved."])
+        await repo.set_status(
+            RunStatus.CANCELLED.value,
+            usage=snapshot,
+            completed_at=datetime.now(UTC),
+            lease_owner=None,
+            lease_expires_at=None,
+            limitations=["The run was cancelled by the user; partial results were preserved."],
+        )
         await ctx.events.emit(EventType.RUN_CANCELLED, {"usage": snapshot})
 
-    async def _fail(self, repo: RunRepository, run: ResearchRun, exc: Exception, ctx: RunContext | None = None) -> None:
+    async def _fail(
+        self, repo: RunRepository, run: ResearchRun, exc: Exception, ctx: RunContext | None = None
+    ) -> None:
         if isinstance(exc, WorkflowFailure):
             code, message = exc.code, exc.message
         elif isinstance(exc, ProviderError):
             detail = scrub_text(exc.message)[:300]
-            code, message = f"provider_{exc.kind.value}", f"{exc.user_message()} [{exc.provider or 'provider'}] {detail}"
+            code, message = (
+                f"provider_{exc.kind.value}",
+                f"{exc.user_message()} [{exc.provider or 'provider'}] {detail}",
+            )
         else:
-            code, message = "internal_error", "An internal error stopped this run. Partial results were preserved."
+            code, message = (
+                "internal_error",
+                "An internal error stopped this run. Partial results were preserved.",
+            )
         current = (await repo.load_run()).status
         if current in TERMINAL_RUN_STATUSES:
             return
         usage = ctx.budget.snapshot() if ctx else run.usage
-        await repo.set_status(RunStatus.FAILED.value, error_code=code, error_message=message, usage=usage,
-                              completed_at=datetime.now(UTC), lease_owner=None, lease_expires_at=None)
+        await repo.set_status(
+            RunStatus.FAILED.value,
+            error_code=code,
+            error_message=message,
+            usage=usage,
+            completed_at=datetime.now(UTC),
+            lease_owner=None,
+            lease_expires_at=None,
+        )
         if ctx is not None:
             await ctx.events.emit(EventType.RUN_FAILED, {"code": code, "message": message})
         else:

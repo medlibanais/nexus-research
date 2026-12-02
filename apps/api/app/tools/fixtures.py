@@ -16,8 +16,51 @@ from pathlib import Path
 
 _TOKEN = re.compile(r"[a-z0-9]+")
 STOPWORDS = frozenset(
-    "a an the of and or to in on for with by from at as is are was were be been it its this that these those "
-    "what which who how why when where vs versus compare comparison between into about over than".split()
+    [
+        "a",
+        "an",
+        "the",
+        "of",
+        "and",
+        "or",
+        "to",
+        "in",
+        "on",
+        "for",
+        "with",
+        "by",
+        "from",
+        "at",
+        "as",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+        "been",
+        "it",
+        "its",
+        "this",
+        "that",
+        "these",
+        "those",
+        "what",
+        "which",
+        "who",
+        "how",
+        "why",
+        "when",
+        "where",
+        "vs",
+        "versus",
+        "compare",
+        "comparison",
+        "between",
+        "into",
+        "about",
+        "over",
+        "than",
+    ]
 )
 
 
@@ -43,7 +86,10 @@ class FixtureCorpus:
     def __init__(self, documents: list[FixtureDocument]) -> None:
         self.documents = documents
         self._by_url = {d.url: d for d in documents}
-        self._tf = [Counter(tokenize(d.title + " " + d.title + " " + " ".join(d.tags) + " " + d.text)) for d in documents]
+        self._tf = [
+            Counter(tokenize(d.title + " " + d.title + " " + " ".join(d.tags) + " " + d.text))
+            for d in documents
+        ]
         self._len = [sum(tf.values()) for tf in self._tf]
         self._avg = (sum(self._len) / len(self._len)) if self._len else 1.0
         df: Counter[str] = Counter()
@@ -85,7 +131,9 @@ class FixtureCorpus:
             for term in terms:
                 f = tf.get(term, 0)
                 if f:
-                    score += self._idf.get(term, 0.0) * f * (k1 + 1) / (f + k1 * (1 - b + b * length / self._avg))
+                    score += (
+                        self._idf.get(term, 0.0) * f * (k1 + 1) / (f + k1 * (1 - b + b * length / self._avg))
+                    )
             if score > 0:
                 scored.append((doc, score))
         scored.sort(key=lambda x: (-x[1], x[0].id))

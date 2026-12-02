@@ -12,7 +12,9 @@ PLAN_TOOLS = ("web_search", "fetch_page", "calculator")
 Confidence = Literal["high", "medium", "low"]
 EvidenceClass = Literal["fact", "statistic", "opinion", "estimate", "definition", "claim_by_source"]
 ClaimType = Literal["fact", "inference", "estimate", "opinion", "recommendation"]
-VerificationStatus = Literal["supported", "partially_supported", "contradicted", "insufficient_evidence", "unverified"]
+VerificationStatus = Literal[
+    "supported", "partially_supported", "contradicted", "insufficient_evidence", "unverified"
+]
 
 
 # --------------------------------------------------------------------------- planner
@@ -69,7 +71,9 @@ class WorkerFindings(BaseModel):
     summary: str = Field(max_length=1500)
     findings: list[Finding] = Field(default_factory=list, max_length=15)
     unresolved_questions: list[str] = Field(default_factory=list, max_length=8)
-    decision_summary: str = Field(default="", max_length=400, description="One or two sentences on what was done")
+    decision_summary: str = Field(
+        default="", max_length=400, description="One or two sentences on what was done"
+    )
 
 
 # --------------------------------------------------------------------------- analysis
@@ -177,7 +181,9 @@ class QualitativeScores(BaseModel):
 class RevisionRequest(BaseModel):
     target: Literal["research", "synthesis"]
     instruction: str = Field(max_length=400)
-    question: str | None = Field(default=None, max_length=300, description="For research: what to investigate")
+    question: str | None = Field(
+        default=None, max_length=300, description="For research: what to investigate"
+    )
 
 
 class JudgeOutput(BaseModel):

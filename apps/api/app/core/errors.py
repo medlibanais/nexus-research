@@ -71,5 +71,7 @@ class FeatureUnavailable(AppError):
     message = "This feature is not available in the current deployment."
 
 
-def error_body(code: str, message: str, request_id: str | None, details: dict[str, Any] | None = None) -> dict[str, Any]:
+def error_body(
+    code: str, message: str, request_id: str | None, details: dict[str, Any] | None = None
+) -> dict[str, Any]:
     return {"error": {"code": code, "message": message, "request_id": request_id, "details": details or {}}}

@@ -24,7 +24,9 @@ COMMON_RULES = (
 
 
 def envelope(task: str, data: dict[str, Any]) -> str:
-    payload = json.dumps(data, ensure_ascii=False, default=str).replace("<", "\\u003c").replace(">", "\\u003e")
+    payload = (
+        json.dumps(data, ensure_ascii=False, default=str).replace("<", "\\u003c").replace(">", "\\u003e")
+    )
     return f"{task}\n\n{UNTRUSTED_PREAMBLE}\n<research_data>\n{payload}\n</research_data>"
 
 

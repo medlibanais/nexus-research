@@ -25,7 +25,9 @@ ANTHROPIC_VERSION = "2023-06-01"
 class AnthropicProvider(LLMProvider):
     kind = "anthropic"
 
-    def __init__(self, *, client: httpx.AsyncClient, api_key: str | None, base_url: str | None = None) -> None:
+    def __init__(
+        self, *, client: httpx.AsyncClient, api_key: str | None, base_url: str | None = None
+    ) -> None:
         if not api_key:
             raise ProviderError(ErrorKind.INVALID_CONFIG, "an API key is required", provider=self.kind)
         self._client = client
@@ -83,7 +85,11 @@ class AnthropicProvider(LLMProvider):
             None,
         )
         if request.response_schema is not None and not isinstance(structured, dict):
-            raise ProviderError(ErrorKind.MALFORMED_OUTPUT, "model did not return the structured tool call", provider=self.kind)
+            raise ProviderError(
+                ErrorKind.MALFORMED_OUTPUT,
+                "model did not return the structured tool call",
+                provider=self.kind,
+            )
         usage = body.get("usage") or {}
         return GenerationResult(
             text=text,
@@ -95,7 +101,9 @@ class AnthropicProvider(LLMProvider):
         )
 
     async def list_models(self) -> list[ModelInfo]:
-        body = await get_json(self._client, self.kind, f"{self._base}/v1/models?limit=100", headers=self._headers())
+        body = await get_json(
+            self._client, self.kind, f"{self._base}/v1/models?limit=100", headers=self._headers()
+        )
         return [
             ModelInfo(id=str(m["id"]), display_name=m.get("display_name"))
             for m in body.get("data") or []

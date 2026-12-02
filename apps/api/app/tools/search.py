@@ -63,8 +63,10 @@ class TavilySearch(SearchBackend):
         )
         return [
             SearchHit(
-                url=str(r["url"]), title=str(r.get("title") or r["url"]),
-                snippet=str(r.get("content") or "")[:500], published_at=r.get("published_date"),
+                url=str(r["url"]),
+                title=str(r.get("title") or r["url"]),
+                snippet=str(r.get("content") or "")[:500],
+                published_at=r.get("published_date"),
                 score=r.get("score"),
             )
             for r in body.get("results") or []
@@ -80,14 +82,25 @@ class BraveSearch(SearchBackend):
         self._key = api_key
 
     async def search(self, query: str, max_results: int) -> list[SearchHit]:
-        url = str(httpx.URL("https://api.search.brave.com/res/v1/web/search", params={"q": query, "count": max_results}))
+        url = str(
+            httpx.URL(
+                "https://api.search.brave.com/res/v1/web/search", params={"q": query, "count": max_results}
+            )
+        )
         body = await get_json(
-            self._client, self.name, url, headers={"X-Subscription-Token": self._key, "Accept": "application/json"}
+            self._client,
+            self.name,
+            url,
+            headers={"X-Subscription-Token": self._key, "Accept": "application/json"},
         )
         results: list[Any] = (body.get("web") or {}).get("results") or []
         return [
-            SearchHit(url=str(r["url"]), title=str(r.get("title") or r["url"]), snippet=str(r.get("description") or "")[:500],
-                      published_at=r.get("page_age"))
+            SearchHit(
+                url=str(r["url"]),
+                title=str(r.get("title") or r["url"]),
+                snippet=str(r.get("description") or "")[:500],
+                published_at=r.get("page_age"),
+            )
             for r in results
             if isinstance(r, dict) and r.get("url")
         ]
@@ -106,8 +119,15 @@ class FixtureSearch(SearchBackend):
             return []
         cutoff = ranked[0][1] * 0.35  # drop weak lexical matches (e.g. a single shared generic word)
         return [
-            SearchHit(url=doc.url, title=doc.title, snippet=doc.text[:240], published_at=doc.published_at, score=round(score, 3))
-            for doc, score in ranked if score >= cutoff
+            SearchHit(
+                url=doc.url,
+                title=doc.title,
+                snippet=doc.text[:240],
+                published_at=doc.published_at,
+                score=round(score, 3),
+            )
+            for doc, score in ranked
+            if score >= cutoff
         ]
 
     async def test_connection(self) -> str:

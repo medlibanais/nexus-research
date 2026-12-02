@@ -54,8 +54,14 @@ class RunContext:
         async def observe(inv: ToolInvocation) -> None:
             await self.events.emit(
                 EventType.TOOL_INVOKED,
-                {"tool": inv.tool, "role": inv.role, "ok": inv.ok, "duration_ms": inv.duration_ms,
-                 "summary": inv.summary[:200], "error": inv.error},
+                {
+                    "tool": inv.tool,
+                    "role": inv.role,
+                    "ok": inv.ok,
+                    "duration_ms": inv.duration_ms,
+                    "summary": inv.summary[:200],
+                    "error": inv.error,
+                },
                 task_key=task_key,
             )
 

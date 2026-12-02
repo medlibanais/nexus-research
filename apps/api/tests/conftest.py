@@ -29,7 +29,9 @@ TEST_KEY = "v1:" + base64.b64encode(b"k" * 32).decode()
 def settings(tmp_path: Path) -> Settings:
     return Settings(
         environment="test",
-        database_url=f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}",
+        # Set NEXUS_TEST_DATABASE_URL to run the suite against PostgreSQL (as CI does).
+        database_url=os.environ.get("NEXUS_TEST_DATABASE_URL")
+        or f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}",
         encryption_keys=TEST_KEY,  # type: ignore[arg-type]
         log_json=False,
         job_lease_seconds=30,
@@ -43,6 +45,7 @@ def settings(tmp_path: Path) -> Settings:
 async def factory(settings: Settings) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
     engine = create_engine(settings)
     async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     yield create_session_factory(engine)
     await engine.dispose()
@@ -50,7 +53,9 @@ async def factory(settings: Settings) -> AsyncIterator[async_sessionmaker[AsyncS
 
 @pytest.fixture
 def credentials(factory: async_sessionmaker[AsyncSession], settings: Settings) -> CredentialService:
-    return CredentialService(factory, SecretBox(settings.parsed_encryption_keys()), MemoryCredentialStore(), 3600)
+    return CredentialService(
+        factory, SecretBox(settings.parsed_encryption_keys()), MemoryCredentialStore(), 3600
+    )
 
 
 @dataclass
@@ -60,20 +65,45 @@ class DemoUser:
     fixture_id: str
 
 
-async def make_demo_user(factory: async_sessionmaker[AsyncSession], email: str = "alice@example.com") -> DemoUser:
+async def make_demo_user(
+    factory: async_sessionmaker[AsyncSession], email: str = "alice@example.com"
+) -> DemoUser:
     async with factory() as s, s.begin():
         user = User(email=email, password_hash="x", display_name="Alice", preferences={})
         s.add(user)
         await s.flush()
-        mock = ProviderConfig(user_id=user.id, category="llm", kind="mock", label="Demo", default_model="mock-deterministic-1",
-                              params={}, credential_mode="none")
-        fixture = ProviderConfig(user_id=user.id, category="search", kind="fixture", label="Fixtures", params={},
-                                 credential_mode="none")
+        mock = ProviderConfig(
+            user_id=user.id,
+            category="llm",
+            kind="mock",
+            label="Demo",
+            default_model="mock-deterministic-1",
+            params={},
+            credential_mode="none",
+        )
+        fixture = ProviderConfig(
+            user_id=user.id,
+            category="search",
+            kind="fixture",
+            label="Fixtures",
+            params={},
+            credential_mode="none",
+        )
         s.add_all([mock, fixture])
         await s.flush()
-        s.add(UserSettings(user_id=user.id,
-                           routing={"default": {"provider_config_id": mock.id, "model": "mock-deterministic-1", "fallbacks": []}},
-                           research_defaults={"search_provider_config_id": fixture.id}))
+        s.add(
+            UserSettings(
+                user_id=user.id,
+                routing={
+                    "default": {
+                        "provider_config_id": mock.id,
+                        "model": "mock-deterministic-1",
+                        "fallbacks": [],
+                    }
+                },
+                research_defaults={"search_provider_config_id": fixture.id},
+            )
+        )
         return DemoUser(user.id, mock.id, fixture.id)
 
 
@@ -91,10 +121,16 @@ RunnerFactory = Callable[..., JobRunner]
 
 
 @pytest.fixture
-def make_runner(factory: async_sessionmaker[AsyncSession], settings: Settings, credentials: CredentialService) -> RunnerFactory:
-    def build(faults: list[FaultSpec] | None = None, latency: float = 0.0, worker_id: str | None = None) -> JobRunner:
+def make_runner(
+    factory: async_sessionmaker[AsyncSession], settings: Settings, credentials: CredentialService
+) -> RunnerFactory:
+    def build(
+        faults: list[FaultSpec] | None = None, latency: float = 0.0, worker_id: str | None = None
+    ) -> JobRunner:
         executor = RunExecutor(
-            factory, settings, credentials,
+            factory,
+            settings,
+            credentials,
             lambda: ProviderFactory(settings, mock_faults=faults, mock_latency=latency),
             asyncio.Semaphore(settings.global_max_concurrent_llm_calls),
             retry_policy=RetryPolicy(max_attempts=3, base_delay=0.0, max_delay=0.0),

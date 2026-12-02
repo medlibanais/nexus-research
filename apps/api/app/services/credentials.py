@@ -83,7 +83,13 @@ class RedisCredentialStore(EphemeralCredentialStore):
         aad = f"session:{user_id}:{config_id}"
         if self._box.available:
             enc = self._box.encrypt(secret, aad=aad)
-            value = "enc:" + ":".join([enc.key_version, base64.b64encode(enc.nonce).decode(), base64.b64encode(enc.ciphertext).decode()])
+            value = "enc:" + ":".join(
+                [
+                    enc.key_version,
+                    base64.b64encode(enc.nonce).decode(),
+                    base64.b64encode(enc.ciphertext).decode(),
+                ]
+            )
         else:
             value = "raw:" + secret
         await self._r.set(self._key(user_id, config_id), value, ex=ttl_seconds)  # type: ignore[attr-defined]
@@ -97,8 +103,10 @@ class RedisCredentialStore(EphemeralCredentialStore):
             return value[4:]
         _, version, nonce, ct = value.split(":", 3)
         try:
-            return self._box.decrypt(EncryptedValue(version, base64.b64decode(nonce), base64.b64decode(ct)),
-                                     aad=f"session:{user_id}:{config_id}")
+            return self._box.decrypt(
+                EncryptedValue(version, base64.b64decode(nonce), base64.b64decode(ct)),
+                aad=f"session:{user_id}:{config_id}",
+            )
         except DecryptionError:
             return None
 
@@ -115,8 +123,13 @@ def _aad(user_id: str, config_id: str) -> str:
 
 
 class CredentialService:
-    def __init__(self, factory: async_sessionmaker[AsyncSession], box: SecretBox,
-                 ephemeral: EphemeralCredentialStore, session_ttl_seconds: int) -> None:
+    def __init__(
+        self,
+        factory: async_sessionmaker[AsyncSession],
+        box: SecretBox,
+        ephemeral: EphemeralCredentialStore,
+        session_ttl_seconds: int,
+    ) -> None:
         self._factory = factory
         self._box = box
         self._ephemeral = ephemeral
@@ -126,7 +139,9 @@ class CredentialService:
     def saved_available(self) -> bool:
         return self._box.available
 
-    async def set_credential(self, config: ProviderConfig, secret: str, mode: str, *, session_expires_at: datetime | None = None) -> None:
+    async def set_credential(
+        self, config: ProviderConfig, secret: str, mode: str, *, session_expires_at: datetime | None = None
+    ) -> None:
         secret = secret.strip()
         if len(secret) < 8 or len(secret) > 512 or any(c.isspace() for c in secret):
             raise ValidationFailed("The API key format is invalid.")
@@ -134,8 +149,15 @@ class CredentialService:
         if mode == "saved":
             enc = self._box.encrypt(secret, aad=_aad(config.user_id, config.id))
             async with self._factory() as s, s.begin():
-                s.add(StoredCredential(provider_config_id=config.id, user_id=config.user_id,
-                                       key_version=enc.key_version, nonce=enc.nonce, ciphertext=enc.ciphertext))
+                s.add(
+                    StoredCredential(
+                        provider_config_id=config.id,
+                        user_id=config.user_id,
+                        key_version=enc.key_version,
+                        nonce=enc.nonce,
+                        ciphertext=enc.ciphertext,
+                    )
+                )
         elif mode == "session":
             ttl = self._ttl
             if session_expires_at is not None:
@@ -151,15 +173,21 @@ class CredentialService:
             return await self._ephemeral.get(config.user_id, config.id)
         if config.credential_mode == "saved":
             async with self._factory() as s:
-                row = (await s.execute(
-                    select(StoredCredential).where(StoredCredential.provider_config_id == config.id,
-                                                   StoredCredential.user_id == config.user_id)
-                )).scalar_one_or_none()
+                row = (
+                    await s.execute(
+                        select(StoredCredential).where(
+                            StoredCredential.provider_config_id == config.id,
+                            StoredCredential.user_id == config.user_id,
+                        )
+                    )
+                ).scalar_one_or_none()
             if row is None:
                 return None
             try:
-                return self._box.decrypt(EncryptedValue(row.key_version, row.nonce, row.ciphertext),
-                                         aad=_aad(config.user_id, config.id))
+                return self._box.decrypt(
+                    EncryptedValue(row.key_version, row.nonce, row.ciphertext),
+                    aad=_aad(config.user_id, config.id),
+                )
             except DecryptionError:
                 return None
         return None

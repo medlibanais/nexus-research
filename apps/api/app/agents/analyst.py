@@ -36,21 +36,38 @@ class AnalystAgent:
             "objective": self.ctx.objective,
             "research_questions": plan.get("research_questions", []),
             "task_results": [
-                {"task": key, "title": t.get("title"), "status": t.get("status"), "summary": t.get("summary", ""),
-                 "findings": t.get("findings", []), "unresolved_questions": t.get("unresolved_questions", [])}
+                {
+                    "task": key,
+                    "title": t.get("title"),
+                    "status": t.get("status"),
+                    "summary": t.get("summary", ""),
+                    "findings": t.get("findings", []),
+                    "unresolved_questions": t.get("unresolved_questions", []),
+                }
                 for key, t in sorted(tasks.items())
             ],
             "evidence": [
-                {"handle": e.handle, "source": e.source_handle, "task": e.task_key, "quote": e.excerpt,
-                 "classification": e.classification,
-                 "source_title": store.sources[e.source_handle].title if e.source_handle in store.sources else None,
-                 "published_at": store.sources[e.source_handle].published_at if e.source_handle in store.sources else None}
+                {
+                    "handle": e.handle,
+                    "source": e.source_handle,
+                    "task": e.task_key,
+                    "quote": e.excerpt,
+                    "classification": e.classification,
+                    "source_title": store.sources[e.source_handle].title
+                    if e.source_handle in store.sources
+                    else None,
+                    "published_at": store.sources[e.source_handle].published_at
+                    if e.source_handle in store.sources
+                    else None,
+                }
                 for e in store.evidence.values()
             ],
         }
         out = await self.llm.structured(
-            system=ANALYST_SYSTEM, user=envelope("Analyse the research findings.", data),
-            schema=AnalysisOutput, purpose="analysis",
+            system=ANALYST_SYSTEM,
+            user=envelope("Analyse the research findings.", data),
+            schema=AnalysisOutput,
+            purpose="analysis",
         )
         known = set(store.evidence)
         dropped = 0
@@ -73,17 +90,29 @@ class AnalystAgent:
         for calc in out.calculations:
             try:
                 result = await self.toolbox.invoke(
-                    "calculator", CalculatorInput(label=calc.label, expression=calc.expression), summary=calc.label
+                    "calculator",
+                    CalculatorInput(label=calc.label, expression=calc.expression),
+                    summary=calc.label,
                 )
                 assert isinstance(result, CalculatorOutput)
                 calculations.append({**result.model_dump(), "evidence": keep(calc.evidence), "ok": True})
             except ToolError as exc:
-                calculations.append({"label": calc.label, "expression": calc.expression, "ok": False, "error": exc.message})
+                calculations.append(
+                    {"label": calc.label, "expression": calc.expression, "ok": False, "error": exc.message}
+                )
 
         claims = []
         for i, claim in enumerate(out.key_claims, start=1):
-            claims.append({
-                "handle": f"C{i}", "text": claim.text, "claim_type": claim.claim_type,
-                "importance": claim.importance, "section": claim.section, "evidence": keep(claim.evidence),
-            })
-        return AnalysisResult(output=out.model_dump(), claims=claims, calculations=calculations, dropped_references=dropped)
+            claims.append(
+                {
+                    "handle": f"C{i}",
+                    "text": claim.text,
+                    "claim_type": claim.claim_type,
+                    "importance": claim.importance,
+                    "section": claim.section,
+                    "evidence": keep(claim.evidence),
+                }
+            )
+        return AnalysisResult(
+            output=out.model_dump(), claims=claims, calculations=calculations, dropped_references=dropped
+        )

@@ -3,10 +3,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, LargeBinary, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, ForeignKey, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, IdMixin, TimestampMixin, utcnow
+from app.models.base import Base, IdMixin, TimestampMixin, UTCDateTime, utcnow
 
 
 class ProviderConfig(IdMixin, TimestampMixin, Base):
@@ -28,10 +28,10 @@ class ProviderConfig(IdMixin, TimestampMixin, Base):
     params: Mapped[dict[str, Any]] = mapped_column(default=dict)
     credential_mode: Mapped[str] = mapped_column(String(16), default="none")  # none | session | saved
     credential_hint: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    last_test_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_test_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     last_test_ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     last_test_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
 
 
 class StoredCredential(IdMixin, TimestampMixin, Base):

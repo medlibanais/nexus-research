@@ -26,8 +26,10 @@ STRUCTURED_MODES = {"json_schema", "json_object", "prompt", "tool"}
 def egress_policy(settings: Settings) -> EgressPolicy:
     if settings.is_production:
         return EgressPolicy()
-    return EgressPolicy(allow_private=settings.allow_private_provider_endpoints,
-                        trusted_origins=frozenset(o.rstrip("/") for o in settings.trusted_local_endpoints))
+    return EgressPolicy(
+        allow_private=settings.allow_private_provider_endpoints,
+        trusted_origins=frozenset(o.rstrip("/") for o in settings.trusted_local_endpoints),
+    )
 
 
 def validate_base_url(kind: str, base_url: str | None, settings: Settings) -> str | None:
@@ -65,25 +67,42 @@ def validate_params(kind: str, params: dict[str, Any]) -> dict[str, Any]:
             raise ValidationFailed("temperature must be between 0 and 2")
         out["temperature"] = t
     if params.get("structured_output"):
-        if kind != "openai_compatible" or params["structured_output"] not in {"json_schema", "json_object", "prompt"}:
-            raise ValidationFailed("structured_output can only be set for OpenAI-compatible endpoints (json_schema | json_object | prompt)")
+        if kind != "openai_compatible" or params["structured_output"] not in {
+            "json_schema",
+            "json_object",
+            "prompt",
+        }:
+            raise ValidationFailed(
+                "structured_output can only be set for OpenAI-compatible endpoints (json_schema | json_object | prompt)"
+            )
         out["structured_output"] = params["structured_output"]
     if params.get("context_window"):
         out["context_window"] = int(params["context_window"])
     if params.get("pricing"):
         p = params["pricing"]
         try:
-            out["pricing"] = {"input_per_mtok": float(p["input_per_mtok"]), "output_per_mtok": float(p["output_per_mtok"])}
+            out["pricing"] = {
+                "input_per_mtok": float(p["input_per_mtok"]),
+                "output_per_mtok": float(p["output_per_mtok"]),
+            }
         except (KeyError, TypeError, ValueError) as exc:
-            raise ValidationFailed("pricing needs numeric input_per_mtok and output_per_mtok (USD per million tokens)") from exc
+            raise ValidationFailed(
+                "pricing needs numeric input_per_mtok and output_per_mtok (USD per million tokens)"
+            ) from exc
         if min(out["pricing"].values()) < 0:
             raise ValidationFailed("pricing must not be negative")
     return out
 
 
 class ProviderFactory:
-    def __init__(self, settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None,
-                 mock_faults: list[FaultSpec] | None = None, mock_latency: float = 0.0) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+        mock_faults: list[FaultSpec] | None = None,
+        mock_latency: float = 0.0,
+    ) -> None:
         self.settings = settings
         self._transport = transport  # test hook: inject httpx.MockTransport
         self._mock_faults = mock_faults
@@ -91,28 +110,43 @@ class ProviderFactory:
         self._clients: list[httpx.AsyncClient] = []
 
     def http_client(self, timeout: float = 120.0) -> httpx.AsyncClient:
-        client = build_client(egress_policy(self.settings), timeout=timeout, inner=self._transport,
-                              headers={"User-Agent": "NexusResearch/0.1 (+research agent)"})
+        client = build_client(
+            egress_policy(self.settings),
+            timeout=timeout,
+            inner=self._transport,
+            headers={"User-Agent": "NexusResearch/0.1 (+research agent)"},
+        )
         self._clients.append(client)
         return client
 
     def corpus(self) -> FixtureCorpus:
         return load_corpus(str(self.settings.fixture_corpus_path))
 
-    def llm(self, kind: str, *, api_key: str | None, base_url: str | None, params: dict[str, Any]) -> LLMProvider:
+    def llm(
+        self, kind: str, *, api_key: str | None, base_url: str | None, params: dict[str, Any]
+    ) -> LLMProvider:
         info = CATALOG.get(kind)
         if info is None or info.category != "llm":
             raise ProviderError(ErrorKind.INVALID_CONFIG, f"unknown LLM provider kind {kind!r}")
         if info.requires_api_key and not api_key:
-            raise ProviderError(ErrorKind.AUTHENTICATION, "no credential is available for this provider "
-                                "(session credentials expire; re-enter the key in Settings)", provider=kind)
+            raise ProviderError(
+                ErrorKind.AUTHENTICATION,
+                "no credential is available for this provider "
+                "(session credentials expire; re-enter the key in Settings)",
+                provider=kind,
+            )
         if kind == "mock":
             return MockProvider(MOCK_HANDLERS, faults=self._mock_faults, latency_seconds=self._mock_latency)
         client = self.http_client()
         if kind in {"openai", "openai_compatible"}:
-            return OpenAICompatibleProvider(kind=kind, client=client, api_key=api_key, base_url=base_url,
-                                            structured_mode=params.get("structured_output"),
-                                            context_window=params.get("context_window"))
+            return OpenAICompatibleProvider(
+                kind=kind,
+                client=client,
+                api_key=api_key,
+                base_url=base_url,
+                structured_mode=params.get("structured_output"),
+                context_window=params.get("context_window"),
+            )
         if kind == "anthropic":
             return AnthropicProvider(client=client, api_key=api_key, base_url=base_url)
         if kind == "gemini":
@@ -123,7 +157,9 @@ class ProviderFactory:
         if kind == "fixture":
             return FixtureSearch(self.corpus())
         if not api_key:
-            raise ProviderError(ErrorKind.AUTHENTICATION, f"no credential is available for search integration {kind!r}")
+            raise ProviderError(
+                ErrorKind.AUTHENTICATION, f"no credential is available for search integration {kind!r}"
+            )
         if kind == "tavily":
             return TavilySearch(self.http_client(30), api_key)
         if kind == "brave":

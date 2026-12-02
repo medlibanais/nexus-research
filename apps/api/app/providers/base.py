@@ -177,5 +177,5 @@ class LLMProvider(abc.ABC):
         )
         return f"Model {result.model} responded in {result.latency_ms} ms."
 
-    async def aclose(self) -> None:  # noqa: B027 - optional hook
+    async def aclose(self) -> None:
         return None

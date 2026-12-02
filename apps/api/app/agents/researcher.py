@@ -46,13 +46,19 @@ class ResearchWorker:
         self.toolbox = ctx.toolbox("researcher", self.key)
 
     async def _queries(self) -> list[str]:
-        data = {"task": self.task, "objective": self.ctx.objective,
-                "source_preferences": self.ctx.preferences.get("source_preferences", []),
-                "date_constraints": self.ctx.preferences.get("date_constraints"),
-                "max_queries": self.ctx.limits.max_queries_per_task}
+        data = {
+            "task": self.task,
+            "objective": self.ctx.objective,
+            "source_preferences": self.ctx.preferences.get("source_preferences", []),
+            "date_constraints": self.ctx.preferences.get("date_constraints"),
+            "max_queries": self.ctx.limits.max_queries_per_task,
+        }
         out = await self.llm.structured(
-            system=QUERY_SYSTEM, user=envelope("Write search queries for this subtask.", data),
-            schema=SearchQueries, purpose="worker.queries", max_output_tokens=600,
+            system=QUERY_SYSTEM,
+            user=envelope("Write search queries for this subtask.", data),
+            schema=SearchQueries,
+            purpose="worker.queries",
+            max_output_tokens=600,
         )
         unique: list[str] = []
         for q in out.queries:
@@ -74,7 +80,9 @@ class ResearchWorker:
         for query in queries:
             ctx.check_cancelled()
             try:
-                result = await self.toolbox.invoke("web_search", SearchInput(query=query, max_results=5), summary=query)
+                result = await self.toolbox.invoke(
+                    "web_search", SearchInput(query=query, max_results=5), summary=query
+                )
             except ToolError:
                 continue  # other queries may still succeed; the failure is recorded as a tool event
             assert isinstance(result, SearchOutput)
@@ -94,10 +102,18 @@ class ResearchWorker:
                 continue
             sources.append(record)
             if new:
-                await ctx.events.emit(EventType.SOURCE_RETRIEVED, {
-                    "handle": record.handle, "title": record.title, "url": record.url, "domain": record.domain,
-                    "quality": record.quality, "is_fixture": record.is_fixture,
-                }, task_key=self.key)
+                await ctx.events.emit(
+                    EventType.SOURCE_RETRIEVED,
+                    {
+                        "handle": record.handle,
+                        "title": record.title,
+                        "url": record.url,
+                        "domain": record.domain,
+                        "quality": record.quality,
+                        "is_fixture": record.is_fixture,
+                    },
+                    task_key=self.key,
+                )
 
         if not sources:
             raise NoUsableSources("no usable sources were retrieved for this task")
@@ -106,14 +122,22 @@ class ResearchWorker:
             "task": self.task,
             "objective": ctx.objective,
             "sources": [
-                {"handle": s.handle, "title": s.title, "url": s.url, "published_at": s.published_at,
-                 "source_type": s.source_type, "text": s.text}
+                {
+                    "handle": s.handle,
+                    "title": s.title,
+                    "url": s.url,
+                    "published_at": s.published_at,
+                    "source_type": s.source_type,
+                    "text": s.text,
+                }
                 for s in sources
             ],
         }
         extracted = await self.llm.structured(
-            system=EXTRACT_SYSTEM, user=envelope("Extract evidence-backed findings for this subtask.", data),
-            schema=WorkerFindings, purpose="worker.extract",
+            system=EXTRACT_SYSTEM,
+            user=envelope("Extract evidence-backed findings for this subtask.", data),
+            schema=WorkerFindings,
+            purpose="worker.extract",
         )
         rejected = 0
         allowed = {s.handle for s in sources}
@@ -126,8 +150,11 @@ class ResearchWorker:
                     rejected += 1
                     continue
                 record_ev = await ctx.store.add_evidence(
-                    task_key=self.key, source_handle=ev.source, quote=ev.quote,
-                    statement=finding.statement, classification=ev.classification,
+                    task_key=self.key,
+                    source_handle=ev.source,
+                    quote=ev.quote,
+                    statement=finding.statement,
+                    classification=ev.classification,
                 )
                 if record_ev is None:
                     rejected += 1
@@ -135,18 +162,25 @@ class ResearchWorker:
                     handles.append(record_ev.handle)
                     if record_ev.handle not in evidence_handles:
                         evidence_handles.append(record_ev.handle)
-            findings.append({
-                "statement": finding.statement,
-                "evidence": handles,
-                "confidence": finding.confidence if handles else "low",
-                "is_opinion": finding.is_opinion,
-                "status": "evidenced" if handles else "unverified",
-            })
+            findings.append(
+                {
+                    "statement": finding.statement,
+                    "evidence": handles,
+                    "confidence": finding.confidence if handles else "low",
+                    "is_opinion": finding.is_opinion,
+                    "status": "evidenced" if handles else "unverified",
+                }
+            )
         if evidence_handles:
-            await ctx.events.emit(EventType.EVIDENCE_EXTRACTED, {
-                "count": len(evidence_handles), "handles": evidence_handles,
-                "rejected_quotes": rejected,
-            }, task_key=self.key)
+            await ctx.events.emit(
+                EventType.EVIDENCE_EXTRACTED,
+                {
+                    "count": len(evidence_handles),
+                    "handles": evidence_handles,
+                    "rejected_quotes": rejected,
+                },
+                task_key=self.key,
+            )
         return WorkerOutcome(
             summary=extracted.summary,
             findings=findings,

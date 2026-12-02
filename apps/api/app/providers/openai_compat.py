@@ -52,9 +52,13 @@ class OpenAICompatibleProvider(LLMProvider):
         return headers
 
     def capabilities(self, model: str | None = None) -> ProviderCapabilities:
-        notes = [] if self._native else [
-            "Compatible endpoints vary; structured-output mode is configurable per provider.",
-        ]
+        notes = (
+            []
+            if self._native
+            else [
+                "Compatible endpoints vary; structured-output mode is configurable per provider.",
+            ]
+        )
         return ProviderCapabilities(
             structured_output=self._structured,
             tool_calling=True,
@@ -100,7 +104,9 @@ class OpenAICompatibleProvider(LLMProvider):
             text = choice["message"].get("content") or ""
             finish = choice.get("finish_reason")
         except (KeyError, IndexError, TypeError) as exc:
-            raise ProviderError(ErrorKind.MALFORMED_OUTPUT, "response has no choices", provider=self.kind) from exc
+            raise ProviderError(
+                ErrorKind.MALFORMED_OUTPUT, "response has no choices", provider=self.kind
+            ) from exc
         if finish == "content_filter":
             raise ProviderError(ErrorKind.CONTENT_FILTERED, "response was filtered", provider=self.kind)
         usage = body.get("usage") or {}
@@ -138,7 +144,9 @@ class OpenAICompatibleProvider(LLMProvider):
                     if delta:
                         yield delta
         except httpx.TimeoutException as exc:
-            raise ProviderError(ErrorKind.TIMEOUT, f"{self.kind} stream timed out", provider=self.kind) from exc
+            raise ProviderError(
+                ErrorKind.TIMEOUT, f"{self.kind} stream timed out", provider=self.kind
+            ) from exc
 
     async def list_models(self) -> list[ModelInfo]:
         body = await get_json(self._client, self.kind, f"{self._base}/models", headers=self._headers())

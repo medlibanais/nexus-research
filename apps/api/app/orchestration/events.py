@@ -62,7 +62,9 @@ class EventEmitter:
     def last_seq(self) -> int:
         return self._seq
 
-    async def emit(self, type_: EventType, payload: dict[str, Any] | None = None, *, task_key: str | None = None) -> int:
+    async def emit(
+        self, type_: EventType, payload: dict[str, Any] | None = None, *, task_key: str | None = None
+    ) -> int:
         safe_payload = redact(payload or {})
         async with self._lock:
             self._seq += 1

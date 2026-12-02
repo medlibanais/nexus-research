@@ -11,7 +11,13 @@ from app.core.logging import scrub_text
 from app.net.egress import EgressDenied
 from app.providers.base import ErrorKind, ProviderError
 
-CONTEXT_HINTS = ("context length", "context_length", "maximum context", "too many tokens", "prompt is too long")
+CONTEXT_HINTS = (
+    "context length",
+    "context_length",
+    "maximum context",
+    "too many tokens",
+    "prompt is too long",
+)
 
 
 def _provider_message(resp: httpx.Response) -> str:
@@ -51,9 +57,15 @@ def classify_response(provider: str, resp: httpx.Response) -> ProviderError:
     elif status == 408:
         kind = ErrorKind.TIMEOUT
     elif status == 429:
-        kind = ErrorKind.PERMANENT if "insufficient_quota" in lowered or "quota" in lowered else ErrorKind.RATE_LIMITED
+        kind = (
+            ErrorKind.PERMANENT
+            if "insufficient_quota" in lowered or "quota" in lowered
+            else ErrorKind.RATE_LIMITED
+        )
     elif status in (400, 413, 422):
-        kind = ErrorKind.CONTEXT_LENGTH if any(h in lowered for h in CONTEXT_HINTS) else ErrorKind.INVALID_CONFIG
+        kind = (
+            ErrorKind.CONTEXT_LENGTH if any(h in lowered for h in CONTEXT_HINTS) else ErrorKind.INVALID_CONFIG
+        )
     elif status in (409, 425) or status >= 500:
         kind = ErrorKind.TRANSIENT
     else:
@@ -81,20 +93,28 @@ async def post_json(
     try:
         resp = await client.post(url, json=payload, headers=headers, timeout=timeout)
     except EgressDenied as exc:
-        raise ProviderError(ErrorKind.INVALID_CONFIG, f"endpoint blocked by network policy: {exc}", provider=provider) from exc
+        raise ProviderError(
+            ErrorKind.INVALID_CONFIG, f"endpoint blocked by network policy: {exc}", provider=provider
+        ) from exc
     except httpx.TimeoutException as exc:
         raise ProviderError(ErrorKind.TIMEOUT, f"{provider} timed out", provider=provider) from exc
     except httpx.TransportError as exc:
-        raise ProviderError(ErrorKind.TRANSIENT, f"{provider} connection error: {type(exc).__name__}", provider=provider) from exc
+        raise ProviderError(
+            ErrorKind.TRANSIENT, f"{provider} connection error: {type(exc).__name__}", provider=provider
+        ) from exc
     latency = int((time.perf_counter() - started) * 1000)
     if resp.status_code >= 400:
         raise classify_response(provider, resp)
     try:
         body = resp.json()
     except ValueError as exc:
-        raise ProviderError(ErrorKind.MALFORMED_OUTPUT, f"{provider} returned non-JSON body", provider=provider) from exc
+        raise ProviderError(
+            ErrorKind.MALFORMED_OUTPUT, f"{provider} returned non-JSON body", provider=provider
+        ) from exc
     if not isinstance(body, dict):
-        raise ProviderError(ErrorKind.MALFORMED_OUTPUT, f"{provider} returned unexpected body", provider=provider)
+        raise ProviderError(
+            ErrorKind.MALFORMED_OUTPUT, f"{provider} returned unexpected body", provider=provider
+        )
     return body, latency
 
 
@@ -104,15 +124,21 @@ async def get_json(
     try:
         resp = await client.get(url, headers=headers, timeout=timeout)
     except EgressDenied as exc:
-        raise ProviderError(ErrorKind.INVALID_CONFIG, f"endpoint blocked by network policy: {exc}", provider=provider) from exc
+        raise ProviderError(
+            ErrorKind.INVALID_CONFIG, f"endpoint blocked by network policy: {exc}", provider=provider
+        ) from exc
     except httpx.TimeoutException as exc:
         raise ProviderError(ErrorKind.TIMEOUT, f"{provider} timed out", provider=provider) from exc
     except httpx.TransportError as exc:
-        raise ProviderError(ErrorKind.TRANSIENT, f"{provider} connection error: {type(exc).__name__}", provider=provider) from exc
+        raise ProviderError(
+            ErrorKind.TRANSIENT, f"{provider} connection error: {type(exc).__name__}", provider=provider
+        ) from exc
     if resp.status_code >= 400:
         raise classify_response(provider, resp)
     try:
         body = resp.json()
     except ValueError as exc:
-        raise ProviderError(ErrorKind.MALFORMED_OUTPUT, f"{provider} returned non-JSON body", provider=provider) from exc
+        raise ProviderError(
+            ErrorKind.MALFORMED_OUTPUT, f"{provider} returned non-JSON body", provider=provider
+        ) from exc
     return body if isinstance(body, dict) else {"data": body}

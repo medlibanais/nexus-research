@@ -8,6 +8,7 @@ claim wording. A claim with no valid evidence can never be "supported", whatever
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -16,7 +17,13 @@ from app.agents.prompts import VERIFIER_SYSTEM, envelope
 from app.agents.schemas import VerificationOutput
 from app.orchestration.context import RunContext
 
-STATUS_RANK = {"supported": 3, "partially_supported": 2, "insufficient_evidence": 1, "unverified": 0, "contradicted": -1}
+STATUS_RANK = {
+    "supported": 3,
+    "partially_supported": 2,
+    "insufficient_evidence": 1,
+    "unverified": 0,
+    "contradicted": -1,
+}
 
 
 @dataclass
@@ -49,10 +56,8 @@ def deterministic_checks(claim: dict[str, Any], ctx: RunContext) -> dict[str, An
     for h in valid:
         published = store.sources[store.evidence[h].source_handle].published_at
         if published:
-            try:
+            with contextlib.suppress(ValueError):
                 ages.append((now - datetime.fromisoformat(published[:10]).replace(tzinfo=UTC)).days / 365.25)
-            except ValueError:
-                pass
     return {
         "valid_evidence": valid,
         "problems": problems,
@@ -77,18 +82,29 @@ class VerifierAgent:
             data = {
                 "objective": self.ctx.objective,
                 "claims": [
-                    {"handle": c["handle"], "text": c["text"], "type": c["claim_type"], "importance": c["importance"],
-                     "evidence": [
-                         {"handle": h, "quote": store.evidence[h].excerpt, "source": store.evidence[h].source_handle,
-                          "published_at": store.sources[store.evidence[h].source_handle].published_at}
-                         for h in checks[c["handle"]]["valid_evidence"]
-                     ]}
+                    {
+                        "handle": c["handle"],
+                        "text": c["text"],
+                        "type": c["claim_type"],
+                        "importance": c["importance"],
+                        "evidence": [
+                            {
+                                "handle": h,
+                                "quote": store.evidence[h].excerpt,
+                                "source": store.evidence[h].source_handle,
+                                "published_at": store.sources[store.evidence[h].source_handle].published_at,
+                            }
+                            for h in checks[c["handle"]]["valid_evidence"]
+                        ],
+                    }
                     for c in to_assess
                 ],
             }
             out = await self.llm.structured(
-                system=VERIFIER_SYSTEM, user=envelope("Verify each claim against its evidence.", data),
-                schema=VerificationOutput, purpose="verification",
+                system=VERIFIER_SYSTEM,
+                user=envelope("Verify each claim against its evidence.", data),
+                schema=VerificationOutput,
+                purpose="verification",
             )
             assessments = {a.claim: a for a in out.assessments}
             recommended = [r.model_dump() for r in out.recommended_research]
@@ -99,7 +115,11 @@ class VerifierAgent:
             det = checks[claim["handle"]]
             assessment = assessments.get(claim["handle"])
             if not det["valid_evidence"]:
-                status = "insufficient_evidence" if claim.get("evidence") or claim["claim_type"] == "fact" else "unverified"
+                status = (
+                    "insufficient_evidence"
+                    if claim.get("evidence") or claim["claim_type"] == "fact"
+                    else "unverified"
+                )
                 rationale = "No verified evidence supports this claim." + (
                     f" Problems: {'; '.join(det['problems'][:3])}" if det["problems"] else ""
                 )
@@ -112,15 +132,19 @@ class VerifierAgent:
                 uncertainty.append("single source; not independently corroborated")
             if det["newest_source_age_years"] is not None and det["newest_source_age_years"] > 3:
                 uncertainty.append("supporting sources may be outdated")
-            contradicting = [h for h in (assessment.contradicting_evidence if assessment else []) if h in store.evidence]
-            result_claims.append({
-                **claim,
-                "status": status,
-                "rationale": rationale,
-                "uncertainty": "; ".join(uncertainty) or None,
-                "contradicting_evidence": contradicting,
-                "verification": {**det, "model_status": assessment.status if assessment else None},
-            })
+            contradicting = [
+                h for h in (assessment.contradicting_evidence if assessment else []) if h in store.evidence
+            ]
+            result_claims.append(
+                {
+                    **claim,
+                    "status": status,
+                    "rationale": rationale,
+                    "uncertainty": "; ".join(uncertainty) or None,
+                    "contradicting_evidence": contradicting,
+                    "verification": {**det, "model_status": assessment.status if assessment else None},
+                }
+            )
             summary[status] = summary.get(status, 0) + 1
         return VerificationResult(result_claims, recommended, summary)
 

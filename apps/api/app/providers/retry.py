@@ -27,7 +27,7 @@ class RetryPolicy:
         if error.kind == ErrorKind.RATE_LIMITED and error.retry_after is not None:
             return min(error.retry_after, self.max_retry_after)
         cap = min(self.max_delay, self.base_delay * (2 ** (attempt - 1)))
-        return (rng or random).uniform(0, cap)  # noqa: S311 - jitter, not cryptographic
+        return (rng or random).uniform(0, cap)
 
 
 async def with_retries[T](

@@ -22,8 +22,11 @@ DEMO_NOTICE = (
     "corpus. It demonstrates the workflow only and is not genuine research."
 )
 STATUS_LABEL = {
-    "supported": "Supported", "partially_supported": "Partially supported", "contradicted": "Contradicted",
-    "insufficient_evidence": "Insufficient evidence", "unverified": "Unverified",
+    "supported": "Supported",
+    "partially_supported": "Partially supported",
+    "contradicted": "Contradicted",
+    "insufficient_evidence": "Insufficient evidence",
+    "unverified": "Unverified",
 }
 
 
@@ -43,22 +46,47 @@ class SynthesizerAgent:
         self.ctx = ctx
         self.llm = ctx.llm["synthesizer"]
 
-    async def run(self, *, plan: dict[str, Any], analysis: dict[str, Any], claims: list[dict[str, Any]],
-                  calculations: list[dict[str, Any]], revision_instructions: list[str]) -> SynthesisOutput:
+    async def run(
+        self,
+        *,
+        plan: dict[str, Any],
+        analysis: dict[str, Any],
+        claims: list[dict[str, Any]],
+        calculations: list[dict[str, Any]],
+        revision_instructions: list[str],
+    ) -> SynthesisOutput:
         store = self.ctx.store
-        cited_sources = {store.evidence[h].source_handle for c in claims for h in c.get("evidence", []) if h in store.evidence}
+        cited_sources = {
+            store.evidence[h].source_handle
+            for c in claims
+            for h in c.get("evidence", [])
+            if h in store.evidence
+        }
         cited_sources |= {e.source_handle for e in store.evidence.values()}
         data = {
             "objective": self.ctx.objective,
             "instructions": self.ctx.instructions,
             "scope": plan.get("scope"),
             "research_questions": plan.get("research_questions", []),
-            "analysis": {k: analysis.get(k) for k in ("themes", "comparisons", "contradictions", "limitations")},
+            "analysis": {
+                k: analysis.get(k) for k in ("themes", "comparisons", "contradictions", "limitations")
+            },
             "calculations": [c for c in calculations if c.get("ok")],
             "claims": [
-                {"handle": c["handle"], "text": c["text"], "type": c["claim_type"], "status": c["status"],
-                 "uncertainty": c.get("uncertainty"),
-                 "sources": sorted({store.evidence[h].source_handle for h in c.get("evidence", []) if h in store.evidence})}
+                {
+                    "handle": c["handle"],
+                    "text": c["text"],
+                    "type": c["claim_type"],
+                    "status": c["status"],
+                    "uncertainty": c.get("uncertainty"),
+                    "sources": sorted(
+                        {
+                            store.evidence[h].source_handle
+                            for h in c.get("evidence", [])
+                            if h in store.evidence
+                        }
+                    ),
+                }
                 for c in claims
             ],
             "evidence": [
@@ -67,15 +95,21 @@ class SynthesizerAgent:
             ],
             "sources": [
                 {"handle": s.handle, "title": s.title, "published_at": s.published_at, "domain": s.domain}
-                for s in store.sources.values() if s.handle in cited_sources
+                for s in store.sources.values()
+                if s.handle in cited_sources
             ],
             "revision_instructions": revision_instructions,
         }
         task = "Write the research report."
         if revision_instructions:
             task += " This is a revision: address every revision instruction."
-        return await self.llm.structured(system=SYNTHESIS_SYSTEM, user=envelope(task, data),
-                                         schema=SynthesisOutput, purpose="synthesis", max_output_tokens=8000)
+        return await self.llm.structured(
+            system=SYNTHESIS_SYSTEM,
+            user=envelope(task, data),
+            schema=SynthesisOutput,
+            purpose="synthesis",
+            max_output_tokens=8000,
+        )
 
 
 def assemble_report(
@@ -121,7 +155,9 @@ def assemble_report(
     if draft.key_findings:
         section("Key findings", "\n".join(f"- {clean(f)}" for f in draft.key_findings))
     scope = plan.get("scope") or {}
-    scope_lines = [f"- In scope: {s}" for s in scope.get("included", [])] + [f"- Out of scope: {s}" for s in scope.get("excluded", [])]
+    scope_lines = [f"- In scope: {s}" for s in scope.get("included", [])] + [
+        f"- Out of scope: {s}" for s in scope.get("excluded", [])
+    ]
     section("Research scope", "\n".join(scope_lines))
 
     completed = [t for t in tasks.values() if t.get("status") == "completed"]
@@ -135,7 +171,11 @@ def assemble_report(
         f"- {len(store.sources)} sources were retrieved and {len(store.evidence)} evidence excerpts were extracted; "
         "every excerpt was checked verbatim against its source text.",
         f"- {len(claims)} key claims were verified: "
-        + (", ".join(f"{n} {STATUS_LABEL.get(s, s).lower()}" for s, n in sorted(status_counts.items())) or "none") + ".",
+        + (
+            ", ".join(f"{n} {STATUS_LABEL.get(s, s).lower()}" for s, n in sorted(status_counts.items()))
+            or "none"
+        )
+        + ".",
         f"- Revision rounds completed: {revision_round}.",
         "- Models by role: " + "; ".join(models) + ".",
     ]
@@ -158,20 +198,26 @@ def assemble_report(
     if claims:
         rows = ["| Claim | Type | Verification | Sources |", "|---|---|---|---|"]
         for c in claims:
-            srcs = sorted({store.evidence[h].source_handle for h in c.get("verification", {}).get("valid_evidence", [])})
+            srcs = sorted(
+                {store.evidence[h].source_handle for h in c.get("verification", {}).get("valid_evidence", [])}
+            )
             note = f" ({c['uncertainty']})" if c.get("uncertainty") else ""
             text = c["text"].replace("|", "\\|")
-            rows.append(f"| {text} | {c['claim_type']} | {STATUS_LABEL.get(c['status'], c['status'])}{note} | "
-                        f"{', '.join(f'[{s}]' for s in srcs) or '—'} |")
-            for s in srcs:
-                if s not in cited:
-                    cited.append(s)
+            rows.append(
+                f"| {text} | {c['claim_type']} | {STATUS_LABEL.get(c['status'], c['status'])}{note} | "
+                f"{', '.join(f'[{s}]' for s in srcs) or '—'} |"
+            )
+            for handle in srcs:
+                if handle not in cited:
+                    cited.append(handle)
         section("Claim verification", "\n".join(rows))
 
     if draft.recommendations:
         section("Recommendations", "\n".join(f"- {clean(r)}" for r in draft.recommendations))
     limitations = [clean(item) for item in draft.limitations] + system_limitations
-    section("Limitations and uncertainty", "\n".join(f"- {item}" for item in dict.fromkeys(limitations) if item))
+    section(
+        "Limitations and uncertainty", "\n".join(f"- {item}" for item in dict.fromkeys(limitations) if item)
+    )
     if draft.open_questions:
         section("Open questions", "\n".join(f"- {clean(q)}" for q in draft.open_questions))
 
@@ -183,8 +229,10 @@ def assemble_report(
         src = store.sources[handle]
         meta = ", ".join(x for x in (src.author, src.published_at) if x)
         label = " (fixture)" if src.is_fixture else ""
-        refs.append(f"- **[{handle}]** {src.title or src.url}{label}{' — ' + meta if meta else ''}. "
-                    f"<{src.url}> (retrieved {src.retrieved_at[:10]})")
+        refs.append(
+            f"- **[{handle}]** {src.title or src.url}{label}{' — ' + meta if meta else ''}. "
+            f"<{src.url}> (retrieved {src.retrieved_at[:10]})"
+        )
     section("References", "\n".join(refs) if refs else "No sources were cited.")
 
     markdown = "\n".join(parts).strip() + "\n"
@@ -197,11 +245,14 @@ def assemble_report(
             "cited_sources": sorted(cited, key=ref_key),
             "invalid_citations": invalid,
             "removed_links": removed_links,
-            "claims": [{"handle": c["handle"], "status": c["status"], "importance": c["importance"]} for c in claims],
+            "claims": [
+                {"handle": c["handle"], "status": c["status"], "importance": c["importance"]} for c in claims
+            ],
             "key_findings": len(draft.key_findings),
             "has_executive_summary": bool(draft.executive_summary.strip()),
             "section_citations": {
-                _slug(s.heading): bool(validate_citations(s.markdown, known, known_urls).cited) for s in draft.sections
+                _slug(s.heading): bool(validate_citations(s.markdown, known, known_urls).cited)
+                for s in draft.sections
             },
             "revision_round": revision_round,
             "mode": ctx.mode,
@@ -209,7 +260,9 @@ def assemble_report(
     )
 
 
-def build_partial_report(ctx: RunContext, tasks: dict[str, dict[str, Any]], limitations: list[str]) -> AssembledReport:
+def build_partial_report(
+    ctx: RunContext, tasks: dict[str, dict[str, Any]], limitations: list[str]
+) -> AssembledReport:
     """Deterministic evidence digest used when the run stops before a report could be synthesized.
 
     Contains only recorded findings and verbatim quotes — no model-generated narrative.
@@ -241,8 +294,20 @@ def build_partial_report(ctx: RunContext, tasks: dict[str, dict[str, Any]], limi
         toc.append({"id": _slug(heading), "heading": heading})
         parts += [f"## {heading}", "", *lines, ""]
     parts += ["## Why the run stopped", "", *(f"- {item}" for item in limitations or ["Unknown."]), ""]
-    refs = [f"- **[{h}]** {store.sources[h].title or store.sources[h].url}. <{store.sources[h].url}>" for h in cited]
+    refs = [
+        f"- **[{h}]** {store.sources[h].title or store.sources[h].url}. <{store.sources[h].url}>"
+        for h in cited
+    ]
     parts += ["## References", "", *(refs or ["No sources."]), ""]
-    return AssembledReport(title=title, markdown="\n".join(parts), structure={
-        "toc": toc, "cited_sources": cited, "invalid_citations": [], "removed_links": [], "partial": True, "mode": ctx.mode,
-    })
+    return AssembledReport(
+        title=title,
+        markdown="\n".join(parts),
+        structure={
+            "toc": toc,
+            "cited_sources": cited,
+            "invalid_citations": [],
+            "removed_links": [],
+            "partial": True,
+            "mode": ctx.mode,
+        },
+    )
