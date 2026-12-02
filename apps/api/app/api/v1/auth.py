@@ -50,7 +50,7 @@ def _set_cookie(response: Response, container: ContainerDep, token: str) -> None
 async def register(body: RegisterIn, request: Request, response: Response, container: ContainerDep) -> MeOut:
     if not container.settings.registration_enabled:
         raise FeatureUnavailable("Registration is disabled on this deployment.")
-    if not container.login_limiter.hit(f"register:{client_ip(request)}"):
+    if not await container.login_limiter.hit(f"register:{client_ip(request)}"):
         raise RateLimited("Too many registration attempts. Try again later.")
     user = await container.auth.register(str(body.email), body.password, body.display_name)
     token, session = await container.auth.create_session(user.id, request.headers.get("user-agent", ""))
@@ -68,7 +68,12 @@ async def register(body: RegisterIn, request: Request, response: Response, conta
 @router.post("/login", response_model=MeOut)
 async def login(body: LoginIn, request: Request, response: Response, container: ContainerDep) -> MeOut:
     keys = [f"login-ip:{client_ip(request)}", f"login-email:{str(body.email).lower()}"]
-    if not all(container.login_limiter.hit(k) for k in keys):
+    allowed = True
+    for k in keys:
+        if not await container.login_limiter.hit(k):
+            allowed = False
+            break
+    if not allowed:
         raise RateLimited("Too many sign-in attempts. Wait 15 minutes and try again.")
     user = await container.auth.authenticate(str(body.email), body.password)
     # Always issue a fresh session on login (session fixation protection).
@@ -79,7 +84,7 @@ async def login(body: LoginIn, request: Request, response: Response, container: 
             await container.auth.revoke(resolved[1].id)
     token, session = await container.auth.create_session(user.id, request.headers.get("user-agent", ""))
     _set_cookie(response, container, token)
-    container.login_limiter.reset(f"login-email:{str(body.email).lower()}")
+    await container.login_limiter.reset(f"login-email:{str(body.email).lower()}")
     return MeOut(
         id=user.id,
         email=user.email,

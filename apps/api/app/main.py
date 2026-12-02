@@ -8,6 +8,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import timedelta
+from typing import Any
 
 import structlog
 from fastapi import FastAPI, Request, Response
@@ -23,7 +24,7 @@ from app.core.config import Settings, get_settings
 from app.core.crypto import SecretBox
 from app.core.errors import AppError, error_body
 from app.core.logging import configure_logging, get_logger
-from app.core.ratelimit import SlidingWindowLimiter
+from app.core.ratelimit import RateLimiter, RedisSlidingWindowLimiter, SlidingWindowLimiter
 from app.db import create_engine, create_session_factory
 from app.services.credentials import (
     CredentialService,
@@ -55,12 +56,25 @@ DOCS_CSP = (
 )
 
 
-def build_ephemeral_store(settings: Settings, box: SecretBox) -> EphemeralCredentialStore:
-    if settings.redis_url:
-        from redis.asyncio import Redis
+def build_redis(settings: Settings) -> Any:
+    if not settings.redis_url:
+        return None
+    from redis.asyncio import Redis
 
-        return RedisCredentialStore(Redis.from_url(settings.redis_url), box)
+    return Redis.from_url(settings.redis_url)
+
+
+def build_ephemeral_store(redis: Any, box: SecretBox) -> EphemeralCredentialStore:
+    if redis is not None:
+        return RedisCredentialStore(redis, box)
     return MemoryCredentialStore()
+
+
+def build_limiter(redis: Any, name: str, limit: int, window_seconds: float) -> RateLimiter:
+    """Shared across API replicas when Redis is configured; per process otherwise."""
+    if redis is not None:
+        return RedisSlidingWindowLimiter(redis, name, limit, window_seconds)
+    return SlidingWindowLimiter(limit, window_seconds)
 
 
 def build_container(
@@ -69,8 +83,9 @@ def build_container(
     engine = create_engine(settings)
     factory = create_session_factory(engine)
     box = SecretBox(settings.parsed_encryption_keys())
+    redis = build_redis(settings)
     credentials = CredentialService(
-        factory, box, build_ephemeral_store(settings, box), settings.session_credential_ttl_minutes * 60
+        factory, box, build_ephemeral_store(redis, box), settings.session_credential_ttl_minutes * 60
     )
     pf = provider_factory or (lambda: ProviderFactory(settings))
     return Container(
@@ -82,8 +97,8 @@ def build_container(
         research=ResearchService(factory, credentials),
         providers=ProviderService(factory, credentials, pf, settings.session_credential_ttl_minutes),
         provider_factory=pf,
-        login_limiter=SlidingWindowLimiter(settings.login_attempts_per_15min, 15 * 60),
-        api_limiter=SlidingWindowLimiter(settings.rate_limit_per_minute, 60),
+        login_limiter=build_limiter(redis, "login", settings.login_attempts_per_15min, 15 * 60),
+        api_limiter=build_limiter(redis, "api", settings.rate_limit_per_minute, 60),
     )
 
 

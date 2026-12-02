@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.auth.service import AuthService, tokens_equal
 from app.core.config import Settings
 from app.core.errors import Forbidden, RateLimited, Unauthorized
-from app.core.ratelimit import SlidingWindowLimiter
+from app.core.ratelimit import RateLimiter
 from app.models import AuthSession, User
 from app.services.credentials import CredentialService
 from app.services.provider_factory import ProviderFactory
@@ -32,8 +32,8 @@ class Container:
     research: ResearchService
     providers: ProviderService
     provider_factory: Callable[[], ProviderFactory]
-    login_limiter: SlidingWindowLimiter
-    api_limiter: SlidingWindowLimiter
+    login_limiter: RateLimiter
+    api_limiter: RateLimiter
 
 
 def get_container(request: Request) -> Container:
@@ -60,7 +60,7 @@ async def get_principal(request: Request, container: ContainerDep) -> Principal:
         header = request.headers.get("x-csrf-token", "")
         if not header or not tokens_equal(header, session.csrf_token):
             raise Forbidden("Missing or invalid CSRF token.")
-    if not container.api_limiter.hit(f"user:{user.id}"):
+    if not await container.api_limiter.hit(f"user:{user.id}"):
         raise RateLimited()
     request.state.user_id = user.id
     return Principal(user, session)
