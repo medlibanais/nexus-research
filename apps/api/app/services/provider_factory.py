@@ -101,12 +101,12 @@ class ProviderFactory:
         *,
         transport: httpx.AsyncBaseTransport | None = None,
         mock_faults: list[FaultSpec] | None = None,
-        mock_latency: float = 0.0,
+        mock_latency: float | None = None,
     ) -> None:
         self.settings = settings
         self._transport = transport  # test hook: inject httpx.MockTransport
         self._mock_faults = mock_faults
-        self._mock_latency = mock_latency or settings.mock_latency_seconds
+        self._mock_latency = settings.mock_latency_seconds if mock_latency is None else mock_latency
         self._clients: list[httpx.AsyncClient] = []
 
     def http_client(self, timeout: float = 120.0) -> httpx.AsyncClient:

@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
@@ -53,7 +54,7 @@ class Settings(BaseSettings):
     session_credential_ttl_minutes: int = Field(default=240, ge=5, le=24 * 60)
 
     # --- HTTP --------------------------------------------------------------------------------
-    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    cors_origins: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["http://localhost:3000"])
     max_request_bytes: int = Field(default=256 * 1024, ge=1024)
     rate_limit_per_minute: int = Field(default=120, ge=1)
     login_attempts_per_15min: int = Field(default=10, ge=1)
@@ -63,7 +64,7 @@ class Settings(BaseSettings):
     # (e.g. a local Ollama). Must be False in production.
     allow_private_provider_endpoints: bool = False
     # Exact origins (scheme://host:port) that are trusted even when private, development only.
-    trusted_local_endpoints: list[str] = Field(default_factory=list)
+    trusted_local_endpoints: Annotated[list[str], NoDecode] = Field(default_factory=list)
     fetch_max_bytes: int = Field(default=2_000_000, ge=10_000)
     fetch_timeout_seconds: float = Field(default=15.0, gt=0)
 
@@ -82,12 +83,20 @@ class Settings(BaseSettings):
 
     # --- research data -----------------------------------------------------------------------
     fixture_corpus_path: Path = REPO_ROOT / "evaluations" / "fixtures" / "corpus"
-    pricing_path: Path = REPO_ROOT / "apps" / "api" / "app" / "providers" / "pricing.json"
+    benchmark_results_path: Path = REPO_ROOT / "evaluations" / "results"
+
+    @field_validator("encryption_keys", "redis_url", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, v: object) -> object:
+        # Compose and .env files pass unset optional values as empty strings.
+        return None if isinstance(v, str) and not v.strip() else v
 
     @field_validator("cors_origins", "trusted_local_endpoints", mode="before")
     @classmethod
     def _split_csv(cls, v: object) -> object:
         if isinstance(v, str):
+            if v.strip().startswith("["):
+                return json.loads(v)
             return [item.strip() for item in v.split(",") if item.strip()]
         return v
 

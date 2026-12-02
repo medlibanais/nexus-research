@@ -260,3 +260,57 @@ def test_quote_verification() -> None:
     assert quote_in_text("such as HNSW usually deliver   high recall", src)
     assert not quote_in_text("HNSW always delivers perfect recall", src)
     assert not quote_in_text("HNSW", src), "very short quotes are not accepted as evidence"
+
+
+def test_list_settings_accept_csv_and_json_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import Settings
+
+    monkeypatch.setenv("NEXUS_CORS_ORIGINS", "http://a.test:1, http://b.test:2")
+    monkeypatch.setenv("NEXUS_TRUSTED_LOCAL_ENDPOINTS", '["http://127.0.0.1:11434"]')
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.cors_origins == ["http://a.test:1", "http://b.test:2"]
+    assert s.trusted_local_endpoints == ["http://127.0.0.1:11434"]
+
+
+def test_blank_encryption_key_counts_as_unset() -> None:
+    with pytest.raises(ValueError, match="ENCRYPTION_KEYS must be set"):
+        Settings(
+            _env_file=None,  # type: ignore[call-arg]
+            environment="production",
+            encryption_keys="  ",  # type: ignore[arg-type]
+            cookie_secure=True,
+            database_url="postgresql+asyncpg://u:p@h/db",
+            embedded_worker=False,
+            redis_url="redis://r:6379/0",
+        )
+
+
+class _FakeRedis:
+    def __init__(self) -> None:
+        self.data: dict[str, str] = {}
+
+    async def set(self, key: str, value: str, ex: int) -> None:
+        self.data[key] = value
+
+    async def get(self, key: str) -> str | None:
+        return self.data.get(key)
+
+
+async def test_redis_session_store_never_writes_plaintext_keys() -> None:
+    from app.core.crypto import SecretBox
+    from app.core.errors import FeatureUnavailable
+    from app.services.credentials import RedisCredentialStore
+
+    fake = _FakeRedis()
+    with pytest.raises(FeatureUnavailable):
+        await RedisCredentialStore(fake, SecretBox({})).put("u1", "c1", "sk-secret-value-123", 60)
+    assert fake.data == {}
+
+    store = RedisCredentialStore(fake, SecretBox({"v1": bytes(range(32))}))
+    await store.put("u1", "c1", "sk-secret-value-123", 60)
+    (stored,) = fake.data.values()
+    assert stored.startswith("enc:") and "sk-secret-value-123" not in stored
+    assert await store.get("u1", "c1") == "sk-secret-value-123"
+    assert await store.get("u2", "c1") is None
+    fake.data["nexus:cred:u1:c2"] = "raw:sk-legacy"
+    assert await store.get("u1", "c2") is None

@@ -22,7 +22,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.crypto import DecryptionError, EncryptedValue, SecretBox, mask_secret
-from app.core.errors import ValidationFailed
+from app.core.errors import FeatureUnavailable, ValidationFailed
 from app.models import ProviderConfig, StoredCredential
 
 
@@ -80,18 +80,20 @@ class RedisCredentialStore(EphemeralCredentialStore):
         return f"{self.PREFIX}:{user_id}:{config_id}"
 
     async def put(self, user_id: str, config_id: str, secret: str, ttl_seconds: int) -> None:
-        aad = f"session:{user_id}:{config_id}"
-        if self._box.available:
-            enc = self._box.encrypt(secret, aad=aad)
-            value = "enc:" + ":".join(
-                [
-                    enc.key_version,
-                    base64.b64encode(enc.nonce).decode(),
-                    base64.b64encode(enc.ciphertext).decode(),
-                ]
+        if not self._box.available:
+            # Never write a plaintext API key to a shared store.
+            raise FeatureUnavailable(
+                "Session-only keys with a separate worker are stored encrypted in Redis and need a "
+                "server encryption key (NEXUS_ENCRYPTION_KEYS). Configure one, or use demo mode."
             )
-        else:
-            value = "raw:" + secret
+        enc = self._box.encrypt(secret, aad=f"session:{user_id}:{config_id}")
+        value = "enc:" + ":".join(
+            [
+                enc.key_version,
+                base64.b64encode(enc.nonce).decode(),
+                base64.b64encode(enc.ciphertext).decode(),
+            ]
+        )
         await self._r.set(self._key(user_id, config_id), value, ex=ttl_seconds)  # type: ignore[attr-defined]
 
     async def get(self, user_id: str, config_id: str) -> str | None:
@@ -99,8 +101,8 @@ class RedisCredentialStore(EphemeralCredentialStore):
         if raw is None:
             return None
         value = raw.decode() if isinstance(raw, bytes) else str(raw)
-        if value.startswith("raw:"):
-            return value[4:]
+        if not value.startswith("enc:"):
+            return None
         _, version, nonce, ct = value.split(":", 3)
         try:
             return self._box.decrypt(

@@ -22,6 +22,9 @@ from app.services.research import ResearchService
 from app.workers.executor import RunExecutor
 from app.workers.runner import JobRunner
 
+# Tests never read a developer's local .env file.
+Settings.model_config["env_file"] = None
+
 TEST_KEY = "v1:" + base64.b64encode(b"k" * 32).decode()
 
 
