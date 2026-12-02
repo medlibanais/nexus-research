@@ -23,6 +23,13 @@ dependencies = [
   "sse-starlette>=2.1,<4",
 ]
 
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app", "app.*"]
+
 [project.optional-dependencies]
 dev = [
   "pytest>=8",
@@ -67,7 +74,7 @@ exclude = ["migrations/"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -m \"not live\""
 markers = [
   "live: tests that call real external providers (require credentials, never run in CI)",
 ]

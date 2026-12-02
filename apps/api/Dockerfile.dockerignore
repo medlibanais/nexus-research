@@ -1,0 +1,10 @@
+# Build context is the repository root (BuildKit reads this file because it sits next to the Dockerfile).
+**
+!apps/api/requirements.lock
+!apps/api/alembic.ini
+!apps/api/app/**
+!apps/api/migrations/**
+!evaluations/fixtures/corpus/**
+!evaluations/results/**
+**/__pycache__
+**/*.pyc

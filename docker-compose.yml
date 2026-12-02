@@ -1,0 +1,91 @@
+# Local stack: PostgreSQL, Redis (non-persistent, session-only keys), one-shot migrations,
+# API, a separate research worker and the web UI. Works without any LLM credentials (demo mode).
+#   cp .env.example .env && docker compose up --build   ->  http://localhost:3000
+
+x-api-env: &api-env
+  NEXUS_ENVIRONMENT: ${NEXUS_ENVIRONMENT:-development}
+  NEXUS_DATABASE_URL: postgresql+asyncpg://nexus:${POSTGRES_PASSWORD:-nexus-local-only}@postgres:5432/nexus
+  NEXUS_REDIS_URL: redis://redis:6379/0
+  NEXUS_ENCRYPTION_KEYS: ${NEXUS_ENCRYPTION_KEYS:-}
+  NEXUS_EMBEDDED_WORKER: "false"
+  NEXUS_COOKIE_SECURE: ${NEXUS_COOKIE_SECURE:-false}
+  NEXUS_CORS_ORIGINS: http://localhost:${NEXUS_WEB_PORT:-3000}
+  NEXUS_MOCK_LATENCY_SECONDS: ${NEXUS_MOCK_LATENCY_SECONDS:-0}
+  NEXUS_ALLOW_PRIVATE_PROVIDER_ENDPOINTS: ${NEXUS_ALLOW_PRIVATE_PROVIDER_ENDPOINTS:-false}
+  NEXUS_TRUSTED_LOCAL_ENDPOINTS: ${NEXUS_TRUSTED_LOCAL_ENDPOINTS:-}
+  NEXUS_LOG_JSON: "true"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_DB: nexus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexus-local-only}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexus -d nexus"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    # No persistence: it only holds short-lived, session-only credentials.
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    image: nexus-research-api:local
+    command: ["alembic", "upgrade", "head"]
+    environment: *api-env
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    image: nexus-research-api:local
+    environment: *api-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    # Not published by default: the browser reaches it through the web proxy (/api/*).
+    expose: ["8000"]
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  worker:
+    image: nexus-research-api:local
+    command: ["python", "-m", "app.workers"]
+    environment: *api-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      disable: true
+    # The worker stops claiming, gives active runs 25s, then releases leases for another worker.
+    stop_grace_period: 40s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: apps/web
+      args:
+        NEXUS_API_ORIGIN: http://api:8000
+    image: nexus-research-web:local
+    ports:
+      - "${NEXUS_WEB_PORT:-3000}:3000"
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
