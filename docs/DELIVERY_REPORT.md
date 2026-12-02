@@ -166,8 +166,8 @@ deployed publicly.**
   through the connection test in Settings. No pre-launch live run was made.
 - Live-model benchmark results. Optional, and not planned.
 
-**Waiting for the owner**
-- Public deployment. The Render Blueprint is ready; the owner applies it from their Render account.
+**Intentionally not done (portfolio project)**
+- Public deployment. The Render Blueprint is ready but has not been applied, and none is planned.
 
 **Intentionally excluded**
 - A durable LangGraph checkpointer (see ADR-0005).
@@ -186,9 +186,9 @@ Current test counts: backend 158 passed (PostgreSQL + Redis, CI), vitest 17 pass
 details are in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#follow-up-work-2026-12-02-linux-cloud-session).
 
 ## 15. Remaining manual actions (owner)
-1. Deploy on Render (New → Blueprint), following `docs/deployment.md` §3.
-2. After launch, watch for failed provider connection tests: they are the first live check of each
-   adapter. Optionally run `pytest -m live tests/live` with any key.
+1. None required: this is a portfolio project, demonstrated locally in demo mode.
+2. Optional: to deploy later, follow `docs/deployment.md` §3 (Render Blueprint), then watch for failed
+   provider connection tests, which are the first live check of each adapter.
 3. Clean up the local resources: the Compose stack and volume, and the `nexus-pg-dev` container.
 
 ## 16. Recommended future improvements

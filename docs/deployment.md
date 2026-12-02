@@ -200,6 +200,9 @@ have not been done. For Render, the repository's Blueprint does most of this: se
 
 ## 3. Render (Blueprint)
 
+> Not applied: Nexus Research is a portfolio project and no public deployment is planned. This
+> section documents how to deploy it if that changes.
+
 `render.yaml` at the repository root defines the whole stack:
 
 | Resource | Render type | Notes |

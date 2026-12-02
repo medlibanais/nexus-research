@@ -258,7 +258,7 @@ sequence, migrations, HTTPS, monitoring, backups, rollback, limitations and cost
 
 For Render, `render.yaml` deploys the whole stack as a Blueprint (**New → Blueprint** in the Render
 Dashboard): see [docs/deployment.md](docs/deployment.md#3-render-blueprint). **The application
-has not been deployed publicly.**
+has not been deployed publicly:** it is a portfolio project, demonstrated locally in demo mode.
 
 ## Known limitations
 
