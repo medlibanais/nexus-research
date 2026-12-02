@@ -8,6 +8,34 @@ in [DELIVERY_REPORT.md](DELIVERY_REPORT.md). The following steps need the owner:
 - live provider verification with real keys;
 - a public deployment.
 
+## Follow-up work (2026-12-02, Linux cloud session)
+An independent review found one failing backend test on a machine without DNS. These changes
+followed:
+
+| Item | Change | Status |
+|------|--------|--------|
+| 1 | DNS failures get their own error: a retryable network error for providers and a fetch `error`, not "invalid configuration" or "blocked". API tests inject a stub resolver, so they never need real DNS. | Done |
+| 4 | Root `SECURITY.md`: private reporting, scope, link to the threat model | Done |
+| 5a | Nonce-based CSP: `src/proxy.ts` issues a fresh nonce per request, so `script-src` no longer allows `'unsafe-inline'`. Every page is now rendered per request. | Done |
+| 5b | Rate limits shared through Redis with a Lua script, falling back to an in-process count if Redis fails | Done |
+| 5c | CI actions moved to their latest majors (all Node 24). The backend job also runs against Redis. | Done, CI run pending (not pushed yet) |
+| 2 | Live provider verification | Blocked: needs keys, and this container cannot reach providers (no DNS, provider hosts refused by its network policy) |
+| 3 | Live-model benchmark | Blocked, as item 2 |
+| 6 | Public deployment | Needs the owner: hosting platform, account and costs |
+
+**Checks actually run in this session (Linux, Python 3.13, Node 22)**
+- Backend: **154 passed**, 6 live deselected. Run on SQLite with a local Redis 7
+  (`NEXUS_TEST_REDIS_URL`); without it the 3 Redis tests are skipped.
+- Before the fix: 144 passed, 1 failed (`test_credentials_are_masked_encrypted_and_deletable`,
+  real DNS lookup).
+- ruff check and format clean; `mypy --strict` reports no issues in 81 files; no OpenAPI drift.
+- Frontend: vitest **17 passed**; `tsc`, eslint and `next build` clean.
+- Playwright against the production build (`CI=1`, as in CI): **6 passed**, including a new test that
+  checks the CSP nonce, a fresh nonce per request, and no CSP violations across sign-up, a run,
+  settings and benchmarks. Run with the preinstalled Chromium 1243, not the version pinned by
+  `@playwright/test` 1.65.2. Every `<script>` on `/login` carried the nonce (12 of 12).
+- **Not run in this session:** PostgreSQL, Docker image builds, Compose, and the updated CI workflow.
+
 ## Phase 0 findings (verified 2026-12-02)
 - **Starting point.** The workspace was empty. A git repository was initialised on `main`; the remote
   `origin` (github.com/medlibanais/nexus-research) had no refs. `main` was pushed on 2026-12-02 after the owner approved.
@@ -85,7 +113,7 @@ The ADRs are in [`docs/decisions/`](decisions/) (0001–0010). Key points:
 **Other checks**
 - Dependency audit: `pip-audit -r requirements.lock` reported no known vulnerabilities; `npm audit`
   reported 0.
-- GitHub Actions: run 46934196699 on 2026-12-02 (commit fd1f591): all five jobs passed. GitHub warns that the pinned action versions use the deprecated Node.js 20
+- GitHub Actions: run 46934196699 on 2026-12-02 (commit fd1f591): all five jobs passed. GitHub warned that the pinned action versions used the deprecated Node.js 20
   runtime; they currently run on Node.js 24.
 
 ## Benchmark (demo mode, `evaluations/results/latest.json`, code cbde3b6)
@@ -134,8 +162,8 @@ multi-agent vs baseline:
 
 ## Known issues
 - No real provider calls have been made. Adapters are verified against mocked HTTP only.
-- Rate limiters are in-process (counted per API replica).
-- The production web CSP allows inline scripts.
+- Rate limits fall back to per-replica counting while Redis is unreachable.
+- The production web CSP allows inline styles (scripts need the per-request nonce).
 - ESLint 9 is pinned until `eslint-config-next` supports ESLint 10.
 
 ## Local resources left running (owner's decision to remove)

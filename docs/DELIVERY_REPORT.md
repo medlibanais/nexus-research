@@ -171,6 +171,17 @@ deployed publicly.**
 - Paid infrastructure.
 - Any automatic push or deploy.
 
+## Addendum: follow-up work (2026-12-02)
+The tables above are the original delivery snapshot. Since then:
+- a nonce-based CSP replaced inline-script allowance;
+- rate limits are shared through Redis;
+- CI actions moved to Node 24 releases;
+- DNS failures are no longer reported as policy blocks;
+- a root `SECURITY.md` was added.
+
+Current test counts: backend 154 passed (with Redis), vitest 17 passed, Playwright 6 passed. The
+details are in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#follow-up-work-2026-12-02-linux-cloud-session).
+
 ## 15. Remaining manual actions (owner)
 1. Optionally run `pytest -m live tests/live` and the live-model benchmark with your own keys.
 2. Optionally deploy, following `docs/deployment.md`.
@@ -179,8 +190,6 @@ deployed publicly.**
 ## 16. Recommended future improvements
 - Live-model benchmarks across providers, with variance reporting.
 - Entailment-based grounding checks.
-- Nonce-based CSP.
-- A Redis-backed rate limiter.
 - KMS-backed encryption.
 - `LISTEN/NOTIFY` for event streaming.
 - OpenTelemetry tracing.

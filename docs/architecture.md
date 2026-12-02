@@ -13,7 +13,7 @@ flowchart LR
         api[API<br/>FastAPI]
         worker[Research worker<br/>LangGraph]
         db[(PostgreSQL)]
-        redis[(Redis<br/>session keys only)]
+        redis[(Redis<br/>session keys, rate limits)]
     end
     llm[LLM providers<br/>OpenAI · Anthropic · Gemini ·<br/>OpenAI-compatible · mock]
     search[Search APIs<br/>Tavily · Brave · fixture corpus]

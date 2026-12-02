@@ -23,7 +23,9 @@ start locally with one command and deploy to any common cloud without code chang
 
 ## Trade-offs
 - The web image fixes the API origin at build time, because Next.js compiles rewrites.
-- Rate limiters are in-process, so each API replica counts separately.
+- Rate limits are shared through Redis. They fall back to per-replica counting while Redis is
+  unreachable.
+- A nonce-based CSP makes every page render per request, so HTML cannot be cached at the edge.
 - Client IPs come from `X-Forwarded-For`, so an edge proxy must append the real address.
 
 ## Consequences

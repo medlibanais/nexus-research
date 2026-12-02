@@ -125,7 +125,8 @@ exists for real comparisons; it has not been run here.
 - Adapters are tested against mocked HTTP only; live tests are opt-in and have not been run.
 - The lexical grounding metric is a proxy, not entailment.
 - Recovery granularity is a task or phase, not a single call.
-- Rate limiters are in-process. The production CSP allows inline scripts.
+- Rate limits fall back to per-replica counting while Redis is down. The production CSP allows
+  inline styles, but scripts need a per-request nonce.
 
 ## Questions an interviewer might ask
 

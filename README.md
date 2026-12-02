@@ -216,11 +216,11 @@ exist.
 
 | Suite | Command | Last result (2026-12-02) |
 |-------|---------|--------------------------|
-| Backend (SQLite) | `cd apps/api && .venv/bin/python -m pytest` | 145 passed |
-| Backend (PostgreSQL) | `NEXUS_TEST_DATABASE_URL=postgresql+asyncpg://… pytest` | 145 passed in a clean Linux container |
+| Backend (SQLite) | `cd apps/api && .venv/bin/python -m pytest` (add `NEXUS_TEST_REDIS_URL=redis://…` for the Redis tests) | 154 passed on Linux with Redis 7 |
+| Backend (PostgreSQL) | `NEXUS_TEST_DATABASE_URL=postgresql+asyncpg://… pytest` | 145 passed in a clean Linux container (before the rate-limit change; not re-run) |
 | Lint / types | `ruff check app tests`, `ruff format --check app tests`, `mypy app` | clean |
-| Frontend | `npm run lint && npm run typecheck && npm test && npm run build` | 13 unit tests passed; lint, typecheck and build clean |
-| End-to-end | `cd apps/web && npx playwright test` (starts an isolated API with the mock provider) | 5 passed (dev server, and production build as in CI) |
+| Frontend | `npm run lint && npm run typecheck && npm test && npm run build` | 17 unit tests passed; lint, typecheck and build clean |
+| End-to-end | `cd apps/web && npx playwright test` (starts an isolated API with the mock provider) | 6 passed against the production build, as in CI |
 | Live providers (opt-in, paid) | `pytest -m live tests/live -rs` with `NEXUS_LIVE_*` variables | not run (no credentials) |
 
 The CI workflow (`.github/workflows/ci.yml`) runs:
@@ -262,14 +262,16 @@ has not been deployed publicly.**
 - Provider adapters are verified against mocked HTTP only. No paid provider calls have been made
   from this repository.
 - The demo benchmark measures the pipeline under a scripted model, not real research quality.
-- Rate limiters are in-process (per API replica).
-- The production CSP allows inline scripts, which Next.js bootstrap requires without nonce plumbing.
+- Without Redis (local development), rate limiters count per process. Production requires Redis,
+  where the limits are shared by all API replicas.
+- The production CSP still allows inline styles (React style attributes cannot carry a nonce).
+  Scripts need a per-request nonce, so every page is rendered on demand.
 - Recovery granularity is a task or phase. An interrupted phase is re-executed.
 
 ## Future improvements
 
 - Run the live-model benchmark with several providers and publish the results separately.
-- Nonce-based CSP; a shared rate-limit store (Redis); KMS-backed key encryption.
+- KMS-backed key encryption.
 - Model-assisted grounding checks (entailment) in addition to the lexical proxy.
 - Postgres `LISTEN/NOTIFY` for lower-latency event streaming.
 - Deploy a public demo instance.

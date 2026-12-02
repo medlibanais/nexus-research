@@ -175,7 +175,10 @@ containers, and allow only outbound HTTPS (443) to the internet.
 
 - Research runs are long and model-bound; throughput scales with workers and with provider rate
   limits, not with API replicas.
-- The rate limiters are in-process: with several API replicas each replica counts separately.
+- Rate limits are stored in Redis and shared by all API replicas. If Redis is unreachable, each
+  replica falls back to counting on its own until it recovers.
+- Pages are rendered per request because the CSP uses a fresh nonce each time, so HTML is not
+  cached at the edge. Static assets under `/_next/static` still are.
 - Session-only keys live for at most `NEXUS_SESSION_CREDENTIAL_TTL_MINUTES` and are cleared on logout.
 - SSE connections are long-lived: configure load balancer idle timeouts of at least 5 minutes (the
   client reconnects and replays missed events via `Last-Event-ID` regardless).
