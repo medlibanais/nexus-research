@@ -314,3 +314,25 @@ async def test_redis_session_store_never_writes_plaintext_keys() -> None:
     assert await store.get("u2", "c1") is None
     fake.data["nexus:cred:u1:c2"] = "raw:sk-legacy"
     assert await store.get("u1", "c2") is None
+
+
+def test_token_counters_are_not_redacted_but_token_secrets_are() -> None:
+    from app.core.logging import REDACTED, redact
+
+    out = redact(
+        {
+            "input_tokens": 120,
+            "output_tokens": 30,
+            "tokens_complete": True,
+            "tokens_unknown_calls": 0,
+            "max_total_tokens": 10_000,
+            "access_token": "abc",
+            "csrf_token": "def",
+            "refresh_tokens": ["x"],
+        }
+    )
+    assert out["input_tokens"] == 120 and out["output_tokens"] == 30
+    assert out["tokens_complete"] is True and out["tokens_unknown_calls"] == 0
+    assert out["max_total_tokens"] == 10_000
+    assert out["access_token"] == REDACTED and out["csrf_token"] == REDACTED
+    assert out["refresh_tokens"] == REDACTED

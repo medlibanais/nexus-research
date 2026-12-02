@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseError } from "./api";
-import { formatCost, formatDuration, isSafeExternalUrl, statusTone } from "./format";
+import { formatCost, formatDuration, formatTokens, isSafeExternalUrl, statusTone } from "./format";
 import { applyEvent, applyEvents, describeEvent, FEED_LIMIT, initialLiveState } from "./live";
 import type { RunEvent } from "./types";
 
@@ -116,5 +116,15 @@ describe("formatting", () => {
     expect(isSafeExternalUrl("https://example.com/a")).toBe(true);
     expect(isSafeExternalUrl("javascript:alert(1)")).toBe(false);
     expect(isSafeExternalUrl("fixture://corpus/x")).toBe(false);
+  });
+});
+
+describe("formatTokens", () => {
+  it("sums input and output tokens and flags partial totals", () => {
+    expect(formatTokens({ input_tokens: 1000, output_tokens: 234, tokens_complete: true })).toBe((1234).toLocaleString());
+    expect(formatTokens({ input_tokens: 5, output_tokens: 5, tokens_complete: false })).toContain("partial");
+  });
+  it("never renders NaN for non-numeric values", () => {
+    expect(formatTokens({ input_tokens: "[REDACTED]", output_tokens: 3 })).toBe("—");
   });
 });

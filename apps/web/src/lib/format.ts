@@ -56,6 +56,7 @@ export function formatCost(usage: Record<string, unknown> | null | undefined): s
   if (typeof cost === "number") return cost === 0 ? "$0 (mock provider)" : `$${cost.toFixed(4)}`;
   const partial = usage.cost_partial_usd;
   if (typeof partial === "number" && partial > 0) return `≥ $${partial.toFixed(4)} (some calls unreported)`;
+  if (usage.tokens_complete === true) return "Unknown (no price data for this model)";
   return "Unknown (provider did not report usage)";
 }
 
@@ -63,6 +64,7 @@ export function formatTokens(usage: Record<string, unknown> | null | undefined):
   if (!usage) return "—";
   const i = Number(usage.input_tokens ?? 0);
   const o = Number(usage.output_tokens ?? 0);
+  if (!Number.isFinite(i) || !Number.isFinite(o)) return "—";
   const suffix = usage.tokens_complete === false ? " (partial: some calls unreported)" : "";
   return `${(i + o).toLocaleString()}${suffix}`;
 }

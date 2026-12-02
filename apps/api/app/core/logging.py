@@ -19,6 +19,17 @@ SENSITIVE_KEY_PATTERN = re.compile(
     r"(api[_-]?key|authorization|password|passwd|secret|token|cookie|credential|x-api-key|private[_-]?key)",
     re.IGNORECASE,
 )
+# Usage counters whose names contain "token" but hold numbers, not secrets.
+NON_SECRET_KEY_PATTERN = re.compile(
+    r"^((input|output|total|prompt|completion|max_total|max_output)_tokens|tokens_(complete|unknown_calls))$",
+    re.IGNORECASE,
+)
+
+
+def is_sensitive_key(key: str) -> bool:
+    return bool(SENSITIVE_KEY_PATTERN.search(key)) and not NON_SECRET_KEY_PATTERN.match(key)
+
+
 # Common credential shapes: provider-prefixed keys, bearer tokens, long opaque tokens.
 SECRET_VALUE_PATTERNS = [
     re.compile(r"\b(sk|pk|rk|gsk|xai|tvly|AIza)[-_A-Za-z0-9]{12,}"),
@@ -39,11 +50,7 @@ def redact(value: Any, *, depth: int = 0) -> Any:
         return value
     if isinstance(value, Mapping):
         return {
-            k: (
-                REDACTED
-                if isinstance(k, str) and SENSITIVE_KEY_PATTERN.search(k)
-                else redact(v, depth=depth + 1)
-            )
+            k: (REDACTED if isinstance(k, str) and is_sensitive_key(k) else redact(v, depth=depth + 1))
             for k, v in value.items()
         }
     if isinstance(value, list | tuple):
@@ -59,7 +66,7 @@ def redact_processor(
     for key in list(event_dict.keys()):
         if key in {"timestamp", "level", "logger"}:
             continue
-        if SENSITIVE_KEY_PATTERN.search(key):
+        if is_sensitive_key(key):
             event_dict[key] = REDACTED
         else:
             event_dict[key] = redact(event_dict[key])
