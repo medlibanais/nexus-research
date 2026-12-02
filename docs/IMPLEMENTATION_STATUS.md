@@ -55,11 +55,13 @@ The ADRs are in [`docs/decisions/`](decisions/) (0001–0010). Key points:
 ## Test results (actually run, 2026-12-02)
 
 **Backend tests**
+- Local Windows installs use `pip install -e ".[dev]"`; `requirements.lock` is Linux-only (it includes
+  `uvloop`).
 - SQLite, Windows: **145 passed**, 6 live tests deselected.
 - PostgreSQL 16 in a clean `python:3.13-slim` container, reproducing the CI backend job:
   - locked install plus `.[dev]`;
   - the migration round trip (`upgrade` → `alembic check` → `downgrade base` → `upgrade`);
-  - **144 passed** (the run predates the latest redaction unit test);
+  - **145 passed**;
   - no OpenAPI drift.
 - Linux lint and types, same container: ruff check and format clean, and `mypy --strict` reported no
   issues in 81 files.
@@ -71,7 +73,8 @@ The ADRs are in [`docs/decisions/`](decisions/) (0001–0010). Key points:
 - `tsc`, `eslint` and `next build` clean.
 
 **End-to-end and stack checks**
-- Playwright (Chromium, real API, mock provider): **5 passed**.
+- Playwright (Chromium, real API, mock provider): **5 passed**, both against `next dev` and against a
+  production build with `next start` and the CSP active, which is the CI mode.
 - Docker Compose stack (postgres, redis, migrate, api, worker, web):
   - every service started and passed its health check;
   - a demo run created through the web proxy was executed by the separate worker container;
@@ -106,8 +109,8 @@ multi-agent vs baseline:
   2.3x longer.
 - Robustness (multi-agent only): all 4 behaved as expected.
 - Determinism was checked with two full runs: they were identical except ±3 tokens.
-- Later commits (live mode, notes refactor) do not change the demo code path, so these results were
-  not regenerated.
+- Re-run on the final code: every non-timing, non-token metric, case and robustness result matches the
+  committed file, so it was not regenerated.
 
 ## Bugs found and fixed during verification
 - Token counts in `usage.updated` events were redacted as secrets, which made the UI show NaN. Found

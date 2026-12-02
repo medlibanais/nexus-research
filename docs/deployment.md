@@ -55,7 +55,8 @@ docker compose down -v                    # stop and DELETE the database volume
 ### Updating the dependency lock
 
 `apps/api/requirements.lock` pins every runtime dependency for Linux / Python 3.13 and is what the
-image and CI install. Regenerate it after changing `pyproject.toml` dependencies:
+image and CI install. It contains Linux-only packages (for example `uvloop`), so do not use it for
+Windows or macOS development installs; use `pip install -e ".[dev]"` there. Regenerate it after changing `pyproject.toml` dependencies:
 
 ```bash
 cd apps/api

@@ -125,7 +125,7 @@ Requires Python 3.12+ and Node 22.
 # API with an embedded worker and SQLite
 cd apps/api
 python -m venv .venv
-.venv/bin/pip install -r requirements.lock -e ".[dev]"   # Windows: .venv\Scripts\...
+.venv/bin/pip install -e ".[dev]"                        # Windows: .venv\Scripts\...
 .venv/bin/python -m alembic upgrade head
 .venv/bin/python -m uvicorn app.main:app --reload         # http://127.0.0.1:8000/api/docs
 
@@ -134,6 +134,10 @@ cd apps/web
 npm ci
 npm run dev                                               # http://localhost:3000
 ```
+
+`requirements.lock` pins the exact versions for the Linux images and CI. It was resolved on Linux
+and includes Linux-only packages such as `uvloop`, so local development on Windows or macOS installs
+from `pyproject.toml` instead (on Linux you can add `-r requirements.lock`).
 
 Configuration uses environment variables prefixed with `NEXUS_` (see `apps/api/app/core/config.py`
 and `.env.example`).
@@ -213,10 +217,10 @@ exist.
 | Suite | Command | Last result (2026-12-02) |
 |-------|---------|--------------------------|
 | Backend (SQLite) | `cd apps/api && .venv/bin/python -m pytest` | 145 passed |
-| Backend (PostgreSQL) | `NEXUS_TEST_DATABASE_URL=postgresql+asyncpg://… pytest` | 144 passed in a clean Linux container (before the latest redaction test was added) |
+| Backend (PostgreSQL) | `NEXUS_TEST_DATABASE_URL=postgresql+asyncpg://… pytest` | 145 passed in a clean Linux container |
 | Lint / types | `ruff check app tests`, `ruff format --check app tests`, `mypy app` | clean |
 | Frontend | `npm run lint && npm run typecheck && npm test && npm run build` | 13 unit tests passed; lint, typecheck and build clean |
-| End-to-end | `cd apps/web && npx playwright test` (starts an isolated API with the mock provider) | 5 passed |
+| End-to-end | `cd apps/web && npx playwright test` (starts an isolated API with the mock provider) | 5 passed (dev server, and production build as in CI) |
 | Live providers (opt-in, paid) | `pytest -m live tests/live -rs` with `NEXUS_LIVE_*` variables | not run (no credentials) |
 
 The CI workflow (`.github/workflows/ci.yml`) runs:

@@ -90,12 +90,12 @@ These come from [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 | Check | Result |
 |-------|--------|
 | Backend tests, SQLite | 145 passed |
-| Backend tests, PostgreSQL 16 (clean Linux container) | 144 passed |
+| Backend tests, PostgreSQL 16 (clean Linux container) | 145 passed |
 | Lint, format and strict types (Windows and Linux) | clean |
 | Migration round trip and drift check (PostgreSQL) | passed |
 | Frontend unit tests (vitest) | 13 passed |
 | Frontend lint, typecheck and production build | clean |
-| Playwright E2E | 5 passed |
+| Playwright E2E (dev server and production build) | 5 passed |
 | Docker Compose end-to-end demo run, worker graceful stop | passed |
 | `pip-audit` / `npm audit` | no known vulnerabilities / 0 |
 | Live provider tests | not run (no credentials); 6 skipped |
