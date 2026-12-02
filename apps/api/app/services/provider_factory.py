@@ -10,7 +10,14 @@ import httpx
 from app.agents.mock_behaviours import MOCK_HANDLERS
 from app.core.config import Settings
 from app.core.errors import ValidationFailed
-from app.net.egress import EgressDenied, EgressPolicy, build_client, validate_url_syntax
+from app.net.egress import (
+    EgressDenied,
+    EgressPolicy,
+    Resolver,
+    build_client,
+    system_resolver,
+    validate_url_syntax,
+)
 from app.providers.anthropic import AnthropicProvider
 from app.providers.base import ErrorKind, LLMProvider, ProviderError
 from app.providers.catalog import CATALOG
@@ -102,9 +109,11 @@ class ProviderFactory:
         transport: httpx.AsyncBaseTransport | None = None,
         mock_faults: list[FaultSpec] | None = None,
         mock_latency: float | None = None,
+        resolver: Resolver = system_resolver,
     ) -> None:
         self.settings = settings
         self._transport = transport  # test hook: inject httpx.MockTransport
+        self._resolver = resolver  # test hook: keep tests independent of real DNS
         self._mock_faults = mock_faults
         self._mock_latency = settings.mock_latency_seconds if mock_latency is None else mock_latency
         self._clients: list[httpx.AsyncClient] = []
@@ -113,6 +122,7 @@ class ProviderFactory:
         client = build_client(
             egress_policy(self.settings),
             timeout=timeout,
+            resolver=self._resolver,
             inner=self._transport,
             headers={"User-Agent": "NexusResearch/0.1 (+research agent)"},
         )

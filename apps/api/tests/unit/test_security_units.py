@@ -336,3 +336,62 @@ def test_token_counters_are_not_redacted_but_token_secrets_are() -> None:
     assert out["max_total_tokens"] == 10_000
     assert out["access_token"] == REDACTED and out["csrf_token"] == REDACTED
     assert out["refresh_tokens"] == REDACTED
+
+
+# ---------------------------------------------------------------- DNS failures are not policy denials
+async def _failing_resolver(host: str, port: int) -> list[str]:
+    raise OSError("Name or service not known")
+
+
+async def test_unresolvable_host_raises_resolution_failed() -> None:
+    from app.net.egress import ResolutionFailed
+
+    with pytest.raises(ResolutionFailed):
+        await resolve_checked("https://example.com/", EgressPolicy(), _failing_resolver)
+
+
+async def test_provider_dns_failure_is_transient_not_invalid_config() -> None:
+    from app.providers.base import ErrorKind, ProviderError
+    from app.providers.http import post_json
+
+    transport = PinnedTransport(
+        EgressPolicy(),
+        resolver=_failing_resolver,
+        inner=httpx.MockTransport(lambda r: httpx.Response(200, json={})),
+    )
+    async with httpx.AsyncClient(transport=transport) as client:
+        with pytest.raises(ProviderError) as info:
+            await post_json(client, "openai", "https://api.example.com/v1", {}, headers={}, timeout=5)
+    assert info.value.kind is ErrorKind.TRANSIENT
+    assert "blocked by network policy" not in info.value.message
+
+
+async def test_provider_private_address_still_reported_as_policy_block() -> None:
+    from app.providers.base import ErrorKind, ProviderError
+    from app.providers.http import post_json
+
+    async def private(host: str, port: int) -> list[str]:
+        return ["10.0.0.5"]
+
+    transport = PinnedTransport(
+        EgressPolicy(), resolver=private, inner=httpx.MockTransport(lambda r: httpx.Response(200))
+    )
+    async with httpx.AsyncClient(transport=transport) as client:
+        with pytest.raises(ProviderError) as info:
+            await post_json(client, "openai", "https://api.example.com/v1", {}, headers={}, timeout=5)
+    assert info.value.kind is ErrorKind.INVALID_CONFIG
+
+
+async def test_page_fetch_dns_failure_is_error_not_blocked() -> None:
+    from app.tools.fetch import PageFetcher
+
+    transport = PinnedTransport(
+        EgressPolicy(), resolver=_failing_resolver, inner=httpx.MockTransport(lambda r: httpx.Response(200))
+    )
+    async with httpx.AsyncClient(transport=transport) as client:
+        fetcher = PageFetcher(
+            client=client, corpus=None, max_bytes=10_000, timeout_seconds=5, allow_network=True
+        )
+        page = await fetcher.fetch("https://example.com/article")
+    assert page.status == "error"
+    assert "could not resolve" in (page.detail or "")

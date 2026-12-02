@@ -8,7 +8,7 @@ from typing import Any
 import httpx
 
 from app.core.logging import scrub_text
-from app.net.egress import EgressDenied
+from app.net.egress import EgressDenied, ResolutionFailed
 from app.providers.base import ErrorKind, ProviderError
 
 CONTEXT_HINTS = (
@@ -79,6 +79,16 @@ def classify_response(provider: str, resp: httpx.Response) -> ProviderError:
     )
 
 
+def _resolution_error(provider: str, exc: ResolutionFailed) -> ProviderError:
+    # A DNS failure is usually a temporary network problem (retryable); a persistent one points at a
+    # mistyped base URL. Either way it is not a policy rejection, so do not report it as one.
+    return ProviderError(
+        ErrorKind.TRANSIENT,
+        f"{provider} endpoint unreachable: {exc} (check the base URL and the server's DNS/network)",
+        provider=provider,
+    )
+
+
 async def post_json(
     client: httpx.AsyncClient,
     provider: str,
@@ -92,6 +102,8 @@ async def post_json(
     started = time.perf_counter()
     try:
         resp = await client.post(url, json=payload, headers=headers, timeout=timeout)
+    except ResolutionFailed as exc:
+        raise _resolution_error(provider, exc) from exc
     except EgressDenied as exc:
         raise ProviderError(
             ErrorKind.INVALID_CONFIG, f"endpoint blocked by network policy: {exc}", provider=provider
@@ -123,6 +135,8 @@ async def get_json(
 ) -> dict[str, Any]:
     try:
         resp = await client.get(url, headers=headers, timeout=timeout)
+    except ResolutionFailed as exc:
+        raise _resolution_error(provider, exc) from exc
     except EgressDenied as exc:
         raise ProviderError(
             ErrorKind.INVALID_CONFIG, f"endpoint blocked by network policy: {exc}", provider=provider

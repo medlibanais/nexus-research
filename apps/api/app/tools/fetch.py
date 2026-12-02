@@ -17,7 +17,7 @@ import trafilatura
 from pydantic import BaseModel, Field
 
 from app.evidence.normalize import canonicalize_url, fingerprint, neutralize_instructions, normalize_text
-from app.net.egress import EgressDenied, FetchTooLarge, UnsupportedContentType, safe_get
+from app.net.egress import EgressDenied, FetchTooLarge, ResolutionFailed, UnsupportedContentType, safe_get
 from app.tools.base import ToolError, ToolPermission, ToolSpec
 from app.tools.fixtures import FixtureCorpus
 
@@ -111,6 +111,8 @@ class PageFetcher:
                 allowed_content_types=ALLOWED_CONTENT_TYPES,
                 deadline_seconds=self._timeout,
             )
+        except ResolutionFailed as exc:
+            return FetchedPage(**base, final_url=url, status="error", detail=str(exc))
         except EgressDenied as exc:
             return FetchedPage(**base, final_url=url, status="blocked", detail=str(exc))
         except FetchTooLarge as exc:

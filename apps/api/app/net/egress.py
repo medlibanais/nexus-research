@@ -38,6 +38,10 @@ class EgressDenied(Exception):
     """The destination is not permitted by the outbound network policy."""
 
 
+class ResolutionFailed(EgressDenied):
+    """The host name could not be resolved (a DNS or network problem, not a policy decision)."""
+
+
 @dataclass(frozen=True)
 class EgressPolicy:
     allow_private: bool = False
@@ -100,9 +104,12 @@ async def resolve_checked(url: str, policy: EgressPolicy, resolver: Resolver = s
         parts = urlsplit(url)
         if parts.scheme not in ALLOWED_SCHEMES or not parts.hostname:
             raise EgressDenied("malformed trusted URL")
-        ips = await resolver(parts.hostname, parts.port or 80)
+        try:
+            ips = await resolver(parts.hostname, parts.port or 80)
+        except OSError as exc:
+            raise ResolutionFailed(f"could not resolve host {parts.hostname!r}") from exc
         if not ips:
-            raise EgressDenied("host did not resolve")
+            raise ResolutionFailed(f"host {parts.hostname!r} did not resolve")
         return ips[0]
     _, host, port = validate_url_syntax(url)
     try:
@@ -112,9 +119,9 @@ async def resolve_checked(url: str, policy: EgressPolicy, resolver: Resolver = s
         try:
             ips = await resolver(host, port)
         except OSError as exc:
-            raise EgressDenied(f"could not resolve host {host!r}") from exc
+            raise ResolutionFailed(f"could not resolve host {host!r}") from exc
     if not ips:
-        raise EgressDenied(f"host {host!r} did not resolve")
+        raise ResolutionFailed(f"host {host!r} did not resolve")
     if not policy.allow_private:
         bad = [ip for ip in ips if not is_public_ip(ip)]
         if bad:

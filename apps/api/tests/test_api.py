@@ -40,10 +40,18 @@ def _llm_transport() -> httpx.MockTransport:
     return httpx.MockTransport(handler)
 
 
+async def _public_resolver(host: str, port: int) -> list[str]:
+    """Stub DNS: the mocked endpoint never opens a socket, so tests must not depend on real DNS."""
+    return ["93.184.216.34"]
+
+
 @pytest.fixture
 async def app_ctx(settings: Settings) -> AsyncIterator[tuple[Any, Any]]:
     container = build_container(
-        settings, provider_factory=lambda: ProviderFactory(settings, transport=_llm_transport())
+        settings,
+        provider_factory=lambda: ProviderFactory(
+            settings, transport=_llm_transport(), resolver=_public_resolver
+        ),
     )
     async with container.engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
