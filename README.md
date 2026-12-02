@@ -263,7 +263,7 @@ has not been deployed publicly.**
 ## Known limitations
 
 - Provider adapters are verified against mocked HTTP only. No paid provider calls have been made
-  from this repository.
+  from this repository. Users verify their own keys after launch with **Test** in Settings.
 - The demo benchmark measures the pipeline under a scripted model, not real research quality.
 - Without Redis (local development), rate limiters count per process. Production requires Redis,
   where the limits are shared by all API replicas.

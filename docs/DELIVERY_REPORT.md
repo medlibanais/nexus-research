@@ -161,10 +161,13 @@ deployed publicly.**
   including in demo mode, the cost is shown as unknown and tokens are still counted. The
   `max_estimated_cost_usd` limit only applies when prices are configured.
 
-**Blocked by missing credentials or permissions**
-- Live provider tests.
-- Live-model benchmark results.
-- Public deployment.
+**Deferred by design**
+- Live provider verification. The app is BYOK, and users verify their own keys after launch
+  through the connection test in Settings. No pre-launch live run was made.
+- Live-model benchmark results. Optional, and not planned.
+
+**Waiting for the owner**
+- Public deployment. The Render Blueprint is ready; the owner applies it from their Render account.
 
 **Intentionally excluded**
 - A durable LangGraph checkpointer (see ADR-0005).
@@ -183,8 +186,9 @@ Current test counts: backend 158 passed (PostgreSQL + Redis, CI), vitest 17 pass
 details are in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#follow-up-work-2026-12-02-linux-cloud-session).
 
 ## 15. Remaining manual actions (owner)
-1. Optionally run `pytest -m live tests/live` and the live-model benchmark with your own keys.
-2. Optionally deploy, following `docs/deployment.md`.
+1. Deploy on Render (New → Blueprint), following `docs/deployment.md` §3.
+2. After launch, watch for failed provider connection tests: they are the first live check of each
+   adapter. Optionally run `pytest -m live tests/live` with any key.
 3. Clean up the local resources: the Compose stack and volume, and the `nexus-pg-dev` container.
 
 ## 16. Recommended future improvements

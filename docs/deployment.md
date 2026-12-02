@@ -227,6 +227,8 @@ The API reads Render's `postgresql://` connection string through asyncpg.
   private instance.
 - Never edit or delete `NEXUS_ENCRYPTION_KEYS`: saved provider keys could no longer be decrypted.
   To rotate, prepend `v2:<new key>,` to the value.
+- Real provider calls start with users' own keys. Watch the first connection tests in Settings and
+  the API logs for provider errors: no adapter has been run against a live provider before launch.
 - After the first deploy, check that the login rate limit sees real client IPs (see "Client IPs"
   above). The Render edge must append the client address to `X-Forwarded-For` before it reaches the
   private network.

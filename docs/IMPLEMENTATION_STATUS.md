@@ -4,9 +4,14 @@ _Last updated: 2026-12-02_
 
 ## Current phase
 Phases 0–10 are complete as far as possible without external resources. The final delivery report is
-in [DELIVERY_REPORT.md](DELIVERY_REPORT.md). The following steps need the owner:
-- live provider verification with real keys;
-- a public deployment.
+in [DELIVERY_REPORT.md](DELIVERY_REPORT.md). The remaining step needs the owner: a public deployment
+(Render Blueprint ready).
+
+**Live provider verification happens after launch, through users' own keys (owner decision,
+2026-12-02).** The application is BYOK: every user brings their own provider key, and the owner
+supplies none. No pre-launch live run was made. The first real calls come from users, starting with
+the **Test** button under Settings → Providers. That button makes one small real call and reports a
+normalised success or error before any research run uses the key.
 
 ## Follow-up work (2026-12-02, Linux cloud session)
 An independent review found one failing backend test on a machine without DNS. These changes
@@ -19,9 +24,9 @@ followed:
 | 5a | Nonce-based CSP: `src/proxy.ts` issues a fresh nonce per request, so `script-src` no longer allows `'unsafe-inline'`. Every page is now rendered per request. | Done |
 | 5b | Rate limits shared through Redis with a Lua script, falling back to an in-process count if Redis fails | Done |
 | 5c | CI actions moved to their latest majors (all Node 24). The backend job also runs against Redis. | Done: CI run 46939112983 on `8c35f46`, all 5 jobs passed, backend 154 passed on PostgreSQL + Redis, no Node 20 warning. CI run 46940737823 on `51ed91e` (Render changes): all 5 jobs passed, backend **158 passed** |
-| 2 | Live provider verification | Blocked: the owner declined to provide keys in this session. A personal cloud environment `nexus-research` now allows the provider hosts. OpenAI keys can be added as a network secret. Gemini (`x-goog-api-key`) and Anthropic keys cannot be injected by the session proxy and would need environment variables. |
-| 3 | Live-model benchmark | Blocked, as item 2 |
-| 6 | Public deployment | Render chosen. `render.yaml` Blueprint added. It is schema-validated and the configuration was run locally (deployment.md §3). Not deployed: the owner declined to provide a Render API key. |
+| 2 | Live provider verification | Deferred to after launch by design: verified through users' own keys (BYOK), starting with the connection test in Settings. No pre-launch live run. The opt-in `pytest -m live` suite remains available. |
+| 3 | Live-model benchmark | Not planned. It is optional, for the project write-up only, and would bill whoever's key runs it. Demo-mode results stay the published benchmark. |
+| 6 | Public deployment | Render chosen. `render.yaml` Blueprint added. It is schema-validated and the configuration was run locally (deployment.md §3). Not deployed yet: the owner deploys it from their Render account (New → Blueprint). |
 
 **Checks actually run in this session (Linux, Python 3.13, Node 22)**
 - Backend at `51ed91e`: **158 passed** in CI (PostgreSQL 16 + Redis 7); locally 155 passed and 3 skipped
@@ -162,7 +167,9 @@ multi-agent vs baseline:
   - an incompatibility in the structlog processor.
 
 ## Known issues
-- No real provider calls have been made. Adapters are verified against mocked HTTP only.
+- No real provider calls have been made before launch. Adapters are verified against mocked HTTP only.
+  The first live use is by users with their own keys, so a provider-specific bug would first show up
+  as a failed connection test in Settings. Watch for these after launch.
 - Rate limits fall back to per-replica counting while Redis is unreachable.
 - The production web CSP allows inline styles (scripts need the per-request nonce).
 - ESLint 9 is pinned until `eslint-config-next` supports ESLint 10.

@@ -91,8 +91,8 @@ The sentence filter is heuristic and will miss paraphrased instructions.
 - The server can decrypt saved keys (it must, to run jobs unattended). For production, keep the
   encryption key in a secret manager and back it up separately. An external KMS is a possible
   improvement.
-- Provider adapters are verified against mocked HTTP only. Live verification is opt-in
-  (`pytest -m live`).
+- Provider adapters are verified against mocked HTTP only. Live verification happens after launch
+  with users' own keys (BYOK), starting with the connection test. `pytest -m live` remains opt-in.
 - No third-party penetration test has been performed.
 
 ## Reporting
