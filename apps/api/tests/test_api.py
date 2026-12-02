@@ -385,3 +385,24 @@ async def test_request_validation(app_ctx: tuple[Any, Any]) -> None:
         "POST", "/api/v1/runs", content=b"x" * 400_000, headers={"Content-Type": "application/json"}
     )
     assert r.status_code == 413
+
+
+async def test_csrf_token_recoverable_after_page_reload(app_ctx: tuple[Any, Any]) -> None:
+    """A browser that reloads keeps only the cookie; /auth/me must hand back the CSRF token."""
+    c = Client(app_ctx[0])
+    await c.register("reload@example.com")
+    cookie = c.http.cookies.get("nexus_session") or ""
+    fresh = Client(app_ctx[0])
+    fresh.http.cookies.set("nexus_session", cookie)
+    me = await fresh.http.get("/api/v1/auth/me")
+    fresh.csrf = me.json()["csrf_token"]
+    r = await fresh.call("POST", "/api/v1/runs", json={"objective": "Investigate vector databases"})
+    assert r.status_code == 201
+
+
+async def test_docs_page_has_relaxed_csp_but_api_stays_strict(app_ctx: tuple[Any, Any]) -> None:
+    c = Client(app_ctx[0])
+    docs = await c.http.get("/api/docs")
+    assert docs.status_code == 200 and "cdn.jsdelivr.net" in docs.headers["content-security-policy"]
+    api = await c.http.get("/api/v1/health/live")
+    assert api.headers["content-security-policy"].startswith("default-src 'none'")

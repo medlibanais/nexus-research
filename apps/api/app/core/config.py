@@ -69,10 +69,14 @@ class Settings(BaseSettings):
 
     # --- worker ------------------------------------------------------------------------------
     embedded_worker: bool = True
+    # Artificial delay for the deterministic mock provider (demo/E2E only; makes progress observable).
+    mock_latency_seconds: float = Field(default=0.0, ge=0.0, le=5.0)
     worker_max_concurrent_runs: int = Field(default=2, ge=1, le=64)
     worker_poll_interval_seconds: float = Field(default=1.0, gt=0)
     job_lease_seconds: int = Field(default=60, ge=5)
     job_heartbeat_seconds: int = Field(default=15, ge=1)
+    # How quickly a running job notices a user's cancellation request.
+    cancel_poll_seconds: float = Field(default=1.0, gt=0, le=30)
     job_max_attempts: int = Field(default=3, ge=1, le=10)
     global_max_concurrent_llm_calls: int = Field(default=16, ge=1)
 

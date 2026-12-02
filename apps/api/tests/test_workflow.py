@@ -309,3 +309,37 @@ async def test_cancel_queued_run(factory, research, demo_user: DemoUser) -> None
     )
     cancelled = await research.cancel(demo_user.id, run.id)
     assert cancelled.status == "cancelled"
+
+
+async def test_cancellation_is_noticed_quickly_even_with_a_long_heartbeat(
+    factory, research, demo_user: DemoUser, credentials, settings
+) -> None:
+    """Regression: cancellation used to be detected only on the lease heartbeat (15 s by default)."""
+    import time
+
+    from app.services.provider_factory import ProviderFactory
+    from app.workers.executor import RunExecutor
+    from app.workers.runner import JobRunner
+
+    slow_heartbeat = settings.model_copy(update={"job_heartbeat_seconds": 30, "cancel_poll_seconds": 0.2})
+    executor = RunExecutor(
+        factory,
+        slow_heartbeat,
+        credentials,
+        lambda: ProviderFactory(slow_heartbeat, mock_latency=0.3),
+        asyncio.Semaphore(4),
+    )
+    runner = JobRunner(factory, slow_heartbeat, executor)
+    run = await research.create_run(
+        demo_user.id, ResearchRequest(objective="Investigate vector databases", depth="deep")
+    )
+    task = asyncio.create_task(runner.run_once())
+    for _ in range(100):
+        await asyncio.sleep(0.05)
+        if (await _run(factory, run.id)).status == "researching":
+            break
+    started = time.monotonic()
+    await research.cancel(demo_user.id, run.id)
+    await asyncio.wait_for(task, timeout=10)
+    assert (await _run(factory, run.id)).status == "cancelled"
+    assert time.monotonic() - started < 3.0

@@ -48,6 +48,12 @@ SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
 }
 
+DOCS_CSP = (
+    "default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https://fastapi.tiangolo.com; "
+    "connect-src 'self'; frame-ancestors 'none'"
+)
+
 
 def build_ephemeral_store(settings: Settings, box: SecretBox) -> EphemeralCredentialStore:
     if settings.redis_url:
@@ -150,6 +156,9 @@ def create_app(
         response.headers["X-Request-ID"] = request_id
         for k, v in SECURITY_HEADERS.items():
             response.headers.setdefault(k, v)
+        if request.url.path == "/api/docs":
+            # Swagger UI loads its assets from a CDN; everything else keeps the strict API policy.
+            response.headers["Content-Security-Policy"] = DOCS_CSP
         if settings.cookie_secure:
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response

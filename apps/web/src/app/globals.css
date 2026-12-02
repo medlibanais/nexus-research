@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+}
+
+/* Report typography (rendered from model-generated Markdown; raw HTML is never rendered). */
+.prose-report {
+  @apply text-[15px] leading-7 text-slate-800 dark:text-slate-200;
+}
+.prose-report h1 { @apply mt-2 mb-4 text-2xl font-semibold text-slate-900 dark:text-white; }
+.prose-report h2 { @apply mt-8 mb-3 border-b border-slate-200 pb-1 text-xl font-semibold text-slate-900 dark:border-slate-800 dark:text-white; }
+.prose-report h3 { @apply mt-6 mb-2 text-lg font-semibold; }
+.prose-report p { @apply my-3; }
+.prose-report ul { @apply my-3 list-disc pl-6; }
+.prose-report ol { @apply my-3 list-decimal pl-6; }
+.prose-report li { @apply my-1; }
+.prose-report a { @apply text-indigo-600 underline decoration-indigo-300 underline-offset-2 hover:text-indigo-800 dark:text-indigo-400; }
+.prose-report code { @apply rounded bg-slate-100 px-1 py-0.5 font-mono text-[13px] dark:bg-slate-800; }
+.prose-report blockquote { @apply my-4 border-l-4 border-amber-300 bg-amber-50 px-4 py-2 text-amber-900 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-100; }
+.prose-report table { @apply my-4 block w-full overflow-x-auto border-collapse text-sm; }
+.prose-report th { @apply border border-slate-200 bg-slate-100 px-3 py-2 text-left font-semibold dark:border-slate-700 dark:bg-slate-800; }
+.prose-report td { @apply border border-slate-200 px-3 py-2 align-top dark:border-slate-700; }
+.prose-report hr { @apply my-6 border-slate-200 dark:border-slate-800; }

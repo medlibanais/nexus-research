@@ -3,7 +3,7 @@
 _Last updated: 2026-12-02_
 
 ## Current phase
-Backend (Phases 1–5 backend scope) implemented and verified. Next: frontend (Phase 6).
+Backend (Phases 1–5) and frontend (Phase 6) implemented and verified. Next: evaluation (Phase 7).
 
 ## Phase 0 findings (verified 2026-12-02)
 - Workspace was empty: git repo initialised on `main` with no commits; remote `origin`
@@ -20,11 +20,11 @@ Backend (Phases 1–5 backend scope) implemented and verified. Next: frontend (P
 |------|-------|--------|
 | 0 | Environment inspection, roadmap, progress doc | Done |
 | 1 | Config, DB models, Alembic migrations, auth (sessions, CSRF), API app | Backend done; Docker + CI pending (Phase 9) |
-| 2 | Provider abstraction, OpenAI/Anthropic/Gemini/OpenAI-compatible adapters, capabilities, BYOK credentials, connection test, mock provider | Backend done; settings UI pending |
+| 2 | Provider abstraction, OpenAI/Anthropic/Gemini/OpenAI-compatible adapters, capabilities, BYOK credentials, connection test, mock provider, settings UI | Done |
 | 3 | Fixture/Tavily/Brave search, SSRF-safe fetch, extraction, calculator, dedupe, evidence store, citation validation | Done |
 | 4 | LangGraph orchestration: planner, DAG validation, parallel workers, analysis, verification, synthesis, judge, revision, budgets, cancellation | Done |
 | 5 | Durable jobs (DB queue, CAS claim, leases, heartbeats, fencing), crash recovery, event persistence, SSE + replay | Done |
-| 6 | Frontend product (Next.js) + Playwright E2E | Not started |
+| 6 | Frontend: auth, new research, live workspace (SSE), report/sources/claims/evaluation, history, settings, exports, benchmarks page + Playwright E2E | Done |
 | 7 | Benchmark dataset, single-agent baseline (mock handler exists), runner, committed results | Not started |
 | 8 | Security & reliability review, threat model doc | Not started (many controls implemented + tested, see below) |
 | 9 | Dockerfiles, compose, GitHub Actions, README, diagrams, ADRs, interview guide | Not started |
@@ -47,8 +47,14 @@ Backend (Phases 1–5 backend scope) implemented and verified. Next: frontend (P
 - **Timestamps:** `UTCDateTime` column type guarantees tz-aware UTC on SQLite and PostgreSQL.
 
 ## Test results (actually run, 2026-12-02)
-- `pytest` (SQLite): **132 passed** in 26.5s.
-- `pytest` with `NEXUS_TEST_DATABASE_URL` → PostgreSQL 16 (Docker): **132 passed** in 40.9s.
+- `pytest` (SQLite): **135 passed** in 24.1s (latest run, after frontend milestone).
+- `pytest` with `NEXUS_TEST_DATABASE_URL` → PostgreSQL 16 (Docker): **132 passed** in 40.9s (run before the 3 newest tests were added).
+- Frontend: `vitest` **11 passed** (live-event reducer, replay dedupe, error parsing, formatting, backend event-type contract);
+  `tsc --noEmit`, `eslint`, `next build` clean.
+- Playwright (Chromium, real API + embedded worker + mock/fixture only): **5 passed** — auth redirect, open-redirect guard,
+  full demo run (live progress → report → citation→source → claims/evidence → evaluation → Markdown export → history/duplicate),
+  reload + cancel of a running job, settings key masking (password input, cleared, absent from DOM/storage) and private-endpoint refusal.
+- SSE through the Next.js rewrite proxy verified to stream incrementally (first event at 0.01s of a 1.55s stream).
   - 15 workflow tests (full demo run, real parallelism, dependency waves, fabricated-citation
     stripping + revision, bounded revision → best_effort, cyclic plan re-plan, worker failure,
     malformed-output repair, rate-limit retry, auth failure, budget exhaustion, prompt-injection
@@ -68,6 +74,9 @@ Backend (Phases 1–5 backend scope) implemented and verified. Next: frontend (P
 - `ruff check` + `ruff format --check`: clean. `mypy --strict app`: no issues (79 files).
 
 ## Bugs found and fixed during verification
+- Cancellation was only observed on the lease heartbeat (15 s default) — now polled every `cancel_poll_seconds` (1 s); regression test added. Found by E2E.
+- Provider form kept a stale base URL when switching provider type — fixed. Found by E2E.
+- `/api/docs` was blank under the strict API CSP — docs path gets its own policy.
 - Two workers could claim the same queued run (claim CAS did not require a free lease) — fixed.
 - Naive vs aware datetime comparison on SQLite crashed credential expiry — fixed via `UTCDateTime`.
 - structlog `add_logger_name` incompatible with `PrintLogger` — fixed.
@@ -76,9 +85,10 @@ Backend (Phases 1–5 backend scope) implemented and verified. Next: frontend (P
 - No real-provider (paid) calls have been made; adapters are verified against mocked HTTP only.
   Live verification needs user-supplied keys (`pytest -m live`, never in CI).
 - `requirements.lock` not yet generated.
+- ESLint 9 is pinned (npm reports it as out of support); upgrade to 10 once `eslint-config-next` plugins support it.
+- A local dev PostgreSQL container `nexus-pg-dev` (port 55432, dev-only password) was started for migration/test
+  verification; remove with `docker rm -f nexus-pg-dev` when no longer needed.
 
 ## Next actions
-1. Frontend (Next.js): auth, settings/providers, new research, live workspace (SSE), report viewer,
-   history, exports; Playwright E2E against the demo mode.
-2. Evaluation runner + baseline + committed deterministic results.
-3. Dockerfiles, compose, CI, README, ADRs, threat model, architecture diagrams.
+1. Evaluation runner + single-agent baseline + committed deterministic results (format already consumed by /benchmarks).
+2. Dockerfiles, compose, CI, README, ADRs, threat model, architecture diagrams.

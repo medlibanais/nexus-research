@@ -307,14 +307,17 @@ class RunExecutor:
         graph_task: asyncio.Task[Any],
         cancel_requested: asyncio.Event,
     ) -> None:
-        interval = (
-            min(self._settings.job_heartbeat_seconds, 2.0)
-            if self._settings.environment == "test"
-            else self._settings.job_heartbeat_seconds
-        )
+        # Cancellation is polled frequently (cheap read); the lease is renewed on the slower heartbeat.
+        poll = min(self._settings.cancel_poll_seconds, self._settings.job_heartbeat_seconds)
+        loop = asyncio.get_running_loop()
+        next_heartbeat = 0.0
         while not graph_task.done():
             try:
-                cancel = await repo.heartbeat(self._settings.job_lease_seconds)
+                if loop.time() >= next_heartbeat:
+                    cancel = await repo.heartbeat(self._settings.job_lease_seconds)
+                    next_heartbeat = loop.time() + self._settings.job_heartbeat_seconds
+                else:
+                    cancel = await repo.cancel_requested()
             except LeaseLost:
                 graph_task.cancel()
                 return
@@ -323,7 +326,7 @@ class RunExecutor:
                 ctx.cancel_event.set()
                 graph_task.cancel()
                 return
-            await asyncio.sleep(interval)
+            await asyncio.sleep(poll)
 
     async def _cancelled(self, repo: RunRepository, ctx: RunContext) -> None:
         for task in await repo.load_tasks():
