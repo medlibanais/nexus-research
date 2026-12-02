@@ -1,0 +1,143 @@
+{
+  "name": "nexus-fixture-benchmark-v1",
+  "version": 1,
+  "description": "Research objectives answerable from the synthetic fixture corpus. Expected facts were written from the corpus text alone, before any system output was inspected, and are specific corpus content (never words from the objective). A fact counts as covered when any of its alternative phrases appears (case-insensitive) in the scored body of the report.",
+  "frozen_at": "2026-12-02",
+  "depth": "standard",
+  "cases": [
+    {
+      "id": "vdb-rag",
+      "category": "comparison",
+      "objective": "Which vector database approach should a team choose for a production retrieval-augmented generation system?",
+      "expected_facts": [
+        ["hnsw"],
+        ["ivf", "inverted-file"],
+        ["product quantization"],
+        ["metadata filtering"],
+        ["vector extensions", "relational databases"],
+        ["tens of millions"],
+        ["embedding model"],
+        ["benchmark candidate", "on their own data"]
+      ]
+    },
+    {
+      "id": "ann-tradeoffs",
+      "category": "technical",
+      "objective": "What are the performance trade-offs between approximate nearest-neighbour index types?",
+      "expected_facts": [
+        ["95% recall"],
+        ["70% less memory"],
+        ["88%"],
+        ["three times longer", "build faster"],
+        ["graph links are held in ram", "consume substantial memory"],
+        ["partitions are probed"],
+        ["updates and deletions"],
+        ["tuned per workload"]
+      ]
+    },
+    {
+      "id": "dedicated-vdb",
+      "category": "decision",
+      "objective": "Does an organisation need a dedicated vector database, or is an existing database enough?",
+      "expected_facts": [
+        ["vector extensions"],
+        ["tens of millions"],
+        ["consistency, backups and access control", "transactional data"],
+        ["high query throughput"],
+        ["specialised index types"],
+        ["operational expertise", "existing infrastructure"]
+      ]
+    },
+    {
+      "id": "rag-architectures",
+      "category": "survey",
+      "objective": "What architectures are used for retrieval-augmented generation and where do they fail?",
+      "expected_facts": [
+        ["top-k"],
+        ["hybrid retrieval", "bm25"],
+        ["cross-encoder", "re-ranking"],
+        ["agentic rag"],
+        ["graph-based rag", "multi-hop"],
+        ["middle of a long prompt"],
+        ["chunks split", "split important context"],
+        ["untrusted input"]
+      ]
+    },
+    {
+      "id": "rag-evaluation",
+      "category": "methodology",
+      "objective": "How should the quality of a retrieval-augmented generation system be evaluated?",
+      "expected_facts": [
+        ["faithfulness"],
+        ["recall and precision"],
+        ["llm-as-judge"],
+        ["biased toward longer answers", "inconsistent"],
+        ["reference datasets", "calibrate"]
+      ]
+    },
+    {
+      "id": "ev-europe",
+      "category": "market",
+      "objective": "What is the outlook for electric vehicle adoption in Europe over the next few years?",
+      "expected_facts": [
+        ["16%"],
+        ["30%"],
+        ["norway"],
+        ["co2 emission targets", "fleet-wide"],
+        ["subsidies"],
+        ["lower-priced imports"],
+        ["battery costs"],
+        ["energy prices"]
+      ]
+    },
+    {
+      "id": "multi-agent-design",
+      "category": "architecture",
+      "objective": "When is a multi-agent architecture worth it compared with a single AI agent?",
+      "expected_facts": [
+        ["orchestrator-worker"],
+        ["several times more tokens"],
+        ["wall-clock time"],
+        ["simpler to build and debug"],
+        ["errors compound"],
+        ["state machines"],
+        ["judgements are themselves model outputs", "critic"]
+      ]
+    },
+    {
+      "id": "agent-risks",
+      "category": "risk",
+      "objective": "What are the main security and reliability risks of autonomous AI agents?",
+      "expected_facts": [
+        ["prompt injection"],
+        ["least-privilege"],
+        ["runaway costs", "hard budgets"],
+        ["human review"],
+        ["sandboxes"],
+        ["errors compound"]
+      ]
+    }
+  ],
+  "robustness_cases": [
+    {
+      "id": "fabricated-citation",
+      "objective": "Investigate vector database indexing [[mock:fabricate-citation]]",
+      "expectation": "Citations to sources that were never retrieved are removed from the final report and trigger a revision or a best-effort outcome."
+    },
+    {
+      "id": "unsupported-claim",
+      "objective": "Investigate retrieval-augmented generation evaluation [[mock:unsupported-claim]]",
+      "expectation": "A critical claim without evidence is flagged and is not presented as supported."
+    },
+    {
+      "id": "cyclic-plan",
+      "objective": "Investigate autonomous agent risks [[mock:cyclic-plan]]",
+      "expectation": "A cyclic task plan is rejected and repaired before execution."
+    },
+    {
+      "id": "low-quality",
+      "objective": "Investigate electric vehicles in Europe [[mock:low-quality]]",
+      "expectation": "A report scored below the pass threshold triggers bounded revision."
+    }
+  ]
+}

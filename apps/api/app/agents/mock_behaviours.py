@@ -400,7 +400,7 @@ def baseline(req: GenerationRequest, data: dict[str, Any]) -> dict[str, Any]:
     topic = _topic(str(data.get("objective", "")))
     sections = []
     findings = []
-    for src in data.get("sources", [])[:6]:
+    for src in data.get("sources", []):
         sentences = split_sentences(str(src.get("text", "")))
         best = sorted(sentences, key=lambda s: (-_overlap(topic, s), s))[:2]
         if best:

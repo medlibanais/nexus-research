@@ -16,9 +16,13 @@ interface BenchmarkResults {
   dataset?: { name: string; cases: number };
   metric_labels?: Record<string, string>;
   systems?: Record<string, { label: string; metrics: Record<string, number | null> }>;
-  cases?: { id: string; category: string; results: Record<string, Record<string, number | string | null>> }[];
+  cases?: { id: string; category: string; results: Record<string, Record<string, unknown>> }[];
+  robustness?: { id: string; expectation: string; observed: Record<string, unknown> }[];
   notes?: string[];
+  git_sha?: string | null;
 }
+
+const pct = (v: unknown) => (typeof v === "number" ? `${Math.round(v * 100)}%` : "—");
 
 function fmt(v: number | string | null | undefined): string {
   if (v == null) return "—";
@@ -45,6 +49,7 @@ function Benchmarks() {
         {data.mode === "demo" && <Badge tone="warning">Deterministic demo benchmark</Badge>}
         <span>
           {data.dataset?.name} · {data.dataset?.cases} cases · generated {formatDate(data.generated_at)}
+          {data.git_sha ? ` · code ${data.git_sha}` : ""}
         </span>
       </div>
       {data.mode === "demo" && (
@@ -78,6 +83,55 @@ function Benchmarks() {
           </table>
         </div>
       </Card>
+      {data.cases && data.cases.length > 0 && (
+        <Card title="Per case">
+          <div className="-m-4 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/60">
+                <tr>
+                  <th className="px-4 py-2 font-medium">Case</th>
+                  <th className="px-4 py-2 text-right font-medium">Fact coverage (multi / baseline)</th>
+                  <th className="px-4 py-2 text-right font-medium">Grounded (multi / baseline)</th>
+                  <th className="px-4 py-2 text-right font-medium">Model calls (multi / baseline)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {data.cases.map((c) => {
+                  const m = c.results.multi_agent ?? {};
+                  const b = c.results.baseline ?? {};
+                  return (
+                    <tr key={c.id}>
+                      <td className="px-4 py-2">
+                        {c.id} <span className="text-xs text-slate-500">({c.category})</span>
+                      </td>
+                      <td className="px-4 py-2 text-right tabular-nums">{pct(m.fact_coverage)} / {pct(b.fact_coverage)}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{pct(m.grounded_sentence_ratio)} / {pct(b.grounded_sentence_ratio)}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{String(m.model_calls ?? "—")} / {String(b.model_calls ?? "—")}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+      {data.robustness && data.robustness.length > 0 && (
+        <Card title="Robustness (multi-agent only: injected model misbehaviour)">
+          <ul className="space-y-3 text-sm">
+            {data.robustness.map((r) => (
+              <li key={r.id}>
+                <p className="font-medium">{r.id}</p>
+                <p className="text-slate-500">Expected: {r.expectation}</p>
+                <p className="mt-1 font-mono text-xs">
+                  status {String(r.observed.status)} · report {String(r.observed.report_kind)} · revisions {String(r.observed.revision_rounds)} ·
+                  invalid citations generated {String(r.observed.invalid_citations_generated)} / in final {String(r.observed.final_invalid_citations)} ·
+                  plan rejected {String(r.observed.plan_rejected)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       {data.notes && data.notes.length > 0 && (
         <Card title="Methodology notes">
           <ul className="list-disc space-y-1 pl-5 text-sm">{data.notes.map((n) => <li key={n}>{n}</li>)}</ul>
