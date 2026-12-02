@@ -12,8 +12,8 @@ import json
 import re
 import subprocess
 import tempfile
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from statistics import mean
 from typing import Any
@@ -29,7 +29,8 @@ from app.main import build_container, build_runner
 from app.models import Base, ResearchEvent, ResearchRun
 from app.orchestration.budget import DEPTH_PRESETS, RunBudget
 from app.providers.client import LLMClient, ModelTarget
-from app.schemas.research import ResearchRequest
+from app.schemas.providers import ProviderConfigIn
+from app.schemas.research import ResearchRequest, RoleRouting
 from app.services.provider_factory import ProviderFactory
 from app.tools.base import ToolBox
 from app.tools.fetch import FetchPageTool, PageFetcher
@@ -167,13 +168,25 @@ class SystemRun:
     extra: dict[str, Any]
 
 
+@dataclass(frozen=True)
+class LiveModel:
+    """A real, user-supplied model for the optional live evaluation (never used in CI)."""
+
+    kind: str
+    model: str
+    api_key: str | None = field(default=None, repr=False)
+    base_url: str | None = None
+
+
 class Harness:
     """Owns an isolated database and the demo user used by every benchmark run."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, live: LiveModel | None = None) -> None:
         self.settings = settings
         self.container = build_container(settings)
         self.user_id = ""
+        self.live = live
+        self.routing: dict[str, RoleRouting] | None = None
 
     async def setup(self) -> None:
         async with self.container.engine.begin() as conn:
@@ -181,13 +194,36 @@ class Harness:
         auth: AuthService = self.container.auth
         user = await auth.register("benchmark@example.com", "Benchmark-Password-1", "Benchmark")
         self.user_id = user.id
+        if self.live is not None:
+            providers = self.container.providers
+            cfg = await providers.create(
+                self.user_id,
+                ProviderConfigIn(
+                    category="llm",
+                    kind=self.live.kind,
+                    label="benchmark-live",
+                    base_url=self.live.base_url,
+                    default_model=self.live.model,
+                ),
+                self.settings,
+            )
+            if self.live.api_key:
+                await providers.set_credential(
+                    self.user_id,
+                    cfg.id,
+                    self.live.api_key,
+                    "session",
+                    session_expires_at=datetime.now(UTC) + timedelta(hours=12),
+                )
+            self.routing = {"default": RoleRouting(provider_config_id=cfg.id, model=self.live.model)}
 
     async def close(self) -> None:
         await self.container.engine.dispose()
 
     async def multi_agent(self, objective: str, depth: str) -> SystemRun:
         research = self.container.research
-        run = await research.create_run(self.user_id, ResearchRequest(objective=objective, depth=depth))
+        req = ResearchRequest(objective=objective, depth=depth, routing=self.routing)
+        run = await research.create_run(self.user_id, req)
         assert await build_runner(self.container).run_once()
         detail = await research.get_run(self.user_id, run.id)
         reports = await research.reports(run.id)
@@ -233,13 +269,16 @@ class Harness:
         budget = RunBudget(limits)
         pf = ProviderFactory(self.settings)
         try:
-            llm = LLMClient(
-                role="baseline",
-                primary=ModelTarget(
+            if self.live is None:
+                target = ModelTarget(
                     pf.llm("mock", api_key=None, base_url=None, params={}), "mock-deterministic-1"
-                ),
-                budget=budget,
-            )
+                )
+            else:
+                target = ModelTarget(
+                    pf.llm(self.live.kind, api_key=self.live.api_key, base_url=self.live.base_url, params={}),
+                    self.live.model,
+                )
+            llm = LLMClient(role="baseline", primary=target, budget=budget)
             backend = pf.search("fixture", api_key=None)
             fetcher = PageFetcher(
                 client=None,
@@ -413,6 +452,7 @@ async def run_benchmark(
     mock_latency: float = 0.05,
     case_ids: list[str] | None = None,
     include_robustness: bool = True,
+    live: LiveModel | None = None,
 ) -> dict[str, Any]:
     depth = dataset.get("depth", "standard")
     cases = [c for c in dataset["cases"] if not case_ids or c["id"] in case_ids]
@@ -429,7 +469,8 @@ async def run_benchmark(
             rate_limit_per_minute=100_000,
         )
         assert SecretBox(settings.parsed_encryption_keys())
-        harness = Harness(settings)
+        harness = Harness(settings, live)
+        include_robustness = include_robustness and live is None  # robustness cases script the mock model
         await harness.setup()
         try:
             per_case: list[dict[str, Any]] = []
@@ -474,7 +515,7 @@ async def run_benchmark(
             await harness.close()
 
     multi, base = _aggregate(multi_rows), _aggregate(base_rows)
-    notes = [
+    demo_notes = [
         "Demo benchmark: both systems use the deterministic mock model and the synthetic fixture corpus, with the "
         f"same per-call mock latency ({mock_latency}s), the same '{depth}' depth limits (sources, searches), the same "
         "search, fetch, prompt-injection filtering and citation validation. Differences therefore come from the "
@@ -490,8 +531,21 @@ async def run_benchmark(
         "A first single-case trial showed the scorer detached trailing citations ('Sentence. [S1]') from their "
         "sentence; the sentence splitter was corrected before the recorded run. The fix applies identically to both "
         "systems; no mock behaviour or expected fact was changed after seeing output.",
+    ]
+    live_notes = [
+        f"LIVE MODEL EVALUATION with {live.kind} / {live.model}" if live else "",
+        "Both systems used this same model for every role and the same frozen fixture corpus, dataset, depth "
+        "limits, search, fetch, injection filtering and citation validation. Results depend on the provider and "
+        "model version and are not deterministic: run several times before drawing conclusions.",
+        "Both reports are scored by the same deterministic evaluator on body text only; neither system's own judge "
+        "is used for scoring. Token counts are as reported by the provider.",
+        "Robustness cases are skipped: they rely on scripted mock-model misbehaviour.",
+    ]
+    common_notes = [
         *comparison_notes(multi, base),
         *coverage_context(per_case, multi, base),
+    ]
+    demo_only = [
         "Token estimates for the multi-agent system vary by a few tokens between identical runs (timing-dependent "
         "prompt content); every other non-timing metric is reproducible run to run.",
         "The 'final_score_by_system_judge' values in per-case details come from the scripted mock judge and are shown "
@@ -499,10 +553,12 @@ async def run_benchmark(
         "Robustness cases inject scripted model misbehaviour that only the multi-agent mock handlers implement, so "
         "they are reported separately and not compared with the baseline.",
     ]
+    notes = [*live_notes, *common_notes] if live else [*demo_notes, *common_notes, *demo_only]
     return {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "git_sha": _git_sha(),
-        "mode": "demo",
+        "mode": "demo" if live is None else "live_model",
+        **({"live_model": {"kind": live.kind, "model": live.model}} if live else {}),
         "dataset": {
             "name": dataset["name"],
             "version": dataset.get("version"),

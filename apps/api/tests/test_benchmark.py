@@ -61,3 +61,23 @@ async def test_benchmark_smoke_produces_published_schema() -> None:
     assert case["id"] == "dedicated-vdb"
     assert case["results"]["multi_agent"]["model_calls"] > case["results"]["baseline"]["model_calls"]
     assert any("Single-agent baseline better on" in n or "No difference on" in n for n in results["notes"])
+
+
+async def test_live_mode_plumbing_uses_the_configured_model_for_both_systems() -> None:
+    # The mock provider stands in for a real model: this checks the live-mode wiring (provider config,
+    # per-run routing, baseline target, labelling) without network access or credentials.
+    from app.evaluation.benchmark import LiveModel
+
+    dataset = json.loads(
+        (REPO_ROOT / "evaluations" / "datasets" / "benchmark_v1.json").read_text(encoding="utf-8")
+    )
+    results = await run_benchmark(
+        dataset, mock_latency=0.0, case_ids=["agent-risks"], live=LiveModel("mock", "mock-deterministic-1")
+    )
+    assert results["mode"] == "live_model"
+    assert results["live_model"] == {"kind": "mock", "model": "mock-deterministic-1"}
+    assert results["robustness"] == []
+    assert results["notes"][0].startswith("LIVE MODEL EVALUATION")
+    assert not any(n.startswith("Demo benchmark") for n in results["notes"])
+    assert results["systems"]["multi_agent"]["metrics"]["completion_rate"] == 1.0
+    assert results["systems"]["baseline"]["metrics"]["completion_rate"] == 1.0
