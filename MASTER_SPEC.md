@@ -3608,15 +3608,11 @@ nexus-research/
 
 │   └── workflows/
 
-├── .claude/
-
 ├── docker-compose.yml
 
 ├── .env.example
 
 ├── .gitignore
-
-├── CLAUDE.md
 
 ├── README.md
 
@@ -4182,11 +4178,11 @@ Use my existing, authorized Git identity for commits that I approve.
 
 
 
-Do not add automatic Claude co-author trailers or promotional attribution to commit messages or pull request descriptions.
+Do not add automatic AI co-author trailers or promotional attribution to commit messages or pull request descriptions.
 
 
 
-Do not add Claude as a repository collaborator.
+Do not add AI tools as repository collaborators.
 
 
 
@@ -4199,36 +4195,6 @@ Inspect the configured Git author identity before creating commits.
 
 
 If the execution environment forces a bot or service identity, disclose that limitation rather than attempting to bypass it.
-
-
-
-Create or update the project-level `.claude/settings.json` configuration, preserving existing settings, to disable automatic commit and pull request attribution where supported.
-
-
-
-Use:
-
-
-
-```json
-
-{
-
-&#x20; "attribution": {
-
-&#x20;   "commit": "",
-
-&#x20;   "pr": ""
-
-&#x20; }
-
-}
-
-```
-
-
-
-Do not modify unrelated Claude settings.
 
 
 
@@ -4772,15 +4738,7 @@ Update it after meaningful implementation milestones.
 
 
 
-Use available Claude Code planning and task-management capabilities where appropriate.
-
-
-
 Delegate independent engineering tasks to available development subagents when beneficial, but maintain architectural consistency.
-
-
-
-Do not confuse Claude Code's development subagents with the multi-agent functionality of the application being built.
 
 
 
